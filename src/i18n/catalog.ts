@@ -9,9 +9,9 @@ type FeatureCopy = Record<Locale, { name: string; plain: string; unit?: string }
 
 export const SERVICE_COPY: Record<string, Copy> = {
   company_profile: {
-    en: { name: 'Company Profile', plain: 'Business website that builds trust: about, services, portfolio, contact.' },
-    id: { name: 'Company Profile', plain: 'Website bisnis yang membangun kepercayaan: profil, layanan, portofolio, kontak.' },
-    ja: { name: '会社案内サイト', plain: '信頼を築くビジネスサイト。会社概要、サービス、実績、問い合わせ。' },
+    en: { name: 'Company Profile', plain: 'A business profile website: about, services, portfolio and contact.' },
+    id: { name: 'Company Profile', plain: 'Website profil bisnis: tentang usaha, layanan, portofolio, dan kontak.' },
+    ja: { name: '会社案内サイト', plain: '会社案内のサイト。会社概要、サービス、実績、問い合わせ。' },
   },
   landing_page: {
     en: { name: 'Landing Page', plain: 'One focused page for a product, campaign, event or sign-ups.' },
@@ -62,9 +62,9 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
     ja: { name: '地図の埋め込み', plain: '店舗や事務所の場所と経路を地図で案内します。' },
   },
   analytics: {
-    en: { name: 'Visitor statistics', plain: 'See how many people visit, where they come from and what they click.' },
-    id: { name: 'Statistik pengunjung', plain: 'Lihat berapa banyak pengunjung, dari mana asalnya, dan apa yang mereka klik.' },
-    ja: { name: 'アクセス解析', plain: '訪問数、流入元、クリックされた箇所がわかります。' },
+    en: { name: 'Visitor statistics', plain: 'We install Google Analytics and give you access: number of visitors, the most-opened pages, and where visitors came from.' },
+    id: { name: 'Statistik pengunjung', plain: 'Kami pasang Google Analytics dan memberi Anda akses: jumlah pengunjung, halaman yang paling sering dibuka, dan dari mana pengunjung datang.' },
+    ja: { name: 'アクセス解析', plain: 'Google アナリティクスを設置し、閲覧権限をお渡しします。訪問者数、よく見られているページ、どこから来たかがわかります。' },
   },
   contact_form: {
     en: { name: 'Contact form to your email', plain: 'Visitors fill in a short form and the message lands in your inbox.' },
@@ -77,24 +77,29 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
     ja: { name: '写真・商品ギャラリー', plain: '写真や商品、過去の実績を整った見た目で並べます。' },
   },
   copywriting: {
-    en: { name: 'We write the text for you', plain: 'We write clear, persuasive text for each page, so you do not have to.' },
-    id: { name: 'Kami tuliskan teksnya', plain: 'Kami menulis teks yang jelas dan meyakinkan untuk setiap halaman.' },
-    ja: { name: '原稿の作成代行', plain: '各ページの文章を、伝わる言葉でこちらが書きます。' },
+    en: { name: 'We write the text for you', plain: 'We write all the text on every page from what you tell us in a short Q&A, then you review and approve it.' },
+    id: { name: 'Kami tuliskan teksnya', plain: 'Kami menulis semua teks di setiap halaman dari info yang Anda berikan lewat tanya-jawab singkat, lalu Anda periksa dan setujui.' },
+    ja: { name: '原稿の作成代行', plain: '短いヒアリングでうかがった内容をもとに、全ページの文章をこちらで書き、ご確認・ご承認いただきます。' },
   },
   seo_basic: {
-    en: { name: 'Google-ready & fast loading', plain: 'Set up so Google can find and show your site, and pages open quickly.' },
-    id: { name: 'Siap tampil di Google & cepat dibuka', plain: 'Disiapkan agar mudah ditemukan Google dan halaman terbuka dengan cepat.' },
-    ja: { name: 'Google対策と高速表示', plain: 'Googleに見つけてもらえる設定と、速く開くページ。' },
+    en: { name: 'Register with Google Search', plain: 'We write a title and description for every page for Google results, create a sitemap, and register the site with Google (Google Search Console). No specific position in Google is promised.' },
+    id: { name: 'Daftar ke Google Search', plain: 'Kami isi judul dan deskripsi setiap halaman untuk hasil pencarian Google, membuat peta situs (sitemap), lalu mendaftarkan website ke Google lewat Google Search Console. Tidak menjamin posisi tertentu di Google.' },
+    ja: { name: 'Google 検索への登録', plain: '全ページの検索結果用タイトルと説明文を設定し、サイトマップを作成して、Google Search Console にサイトを登録します。検索順位はお約束できません。' },
+  },
+  google_business: {
+    en: { name: 'Business profile on Google Maps', plain: 'We create or tidy up your business profile on Google (name, address, opening hours, photos, phone, website link) so your business can appear on Google Maps. Google verifies it itself (by phone, text or video) and decides how long that takes.' },
+    id: { name: 'Profil bisnis di Google Maps', plain: 'Kami buatkan atau rapikan profil bisnis Anda di Google (nama, alamat, jam buka, foto, telepon, link website) supaya usaha Anda bisa muncul di Google Maps. Verifikasi dilakukan oleh Google sendiri (lewat telepon, SMS, atau video), dan lamanya ditentukan Google.' },
+    ja: { name: 'Google マップのビジネスプロフィール', plain: 'Google のビジネスプロフィール（店名・住所・営業時間・写真・電話・サイトのリンク）を作成または整え、Google マップに表示されるよう登録します。確認手続き（電話・SMS・動画）は Google が行い、所要期間も Google が決めます。' },
   },
   multilang: {
-    en: { name: 'Extra language', plain: 'Visitors can switch the whole site to another language. Priced per extra language.', unit: 'language' },
-    id: { name: 'Bahasa tambahan', plain: 'Pengunjung bisa mengganti seluruh isi website ke bahasa lain. Dihitung per bahasa tambahan.', unit: 'bahasa' },
-    ja: { name: '追加言語', plain: 'サイト全体を別の言語に切り替えられます。言語ごとの料金です。', unit: '言語' },
+    en: { name: 'Extra language', plain: 'A language switch and the whole site in another language; we translate it (AI-assisted) and you check it. Priced per extra language.', unit: 'language' },
+    id: { name: 'Bahasa tambahan', plain: 'Tombol ganti bahasa dan seluruh isi website dalam bahasa lain; kami terjemahkan (dibantu AI), lalu Anda periksa. Dihitung per bahasa tambahan.', unit: 'bahasa' },
+    ja: { name: '追加言語', plain: '言語切り替えボタンと、サイト全体の別言語版。翻訳はこちらで行い（AI補助）、お客様にご確認いただきます。言語ごとの料金です。', unit: '言語' },
   },
   custom_animation: {
-    en: { name: 'Custom animations', plain: 'Smooth, eye-catching motion that makes the site feel premium.' },
-    id: { name: 'Animasi khusus', plain: 'Gerakan halus yang menarik perhatian dan membuat website terasa premium.' },
-    ja: { name: 'オリジナルのアニメーション', plain: '目を引く滑らかな動きで、上質な印象に仕上げます。' },
+    en: { name: 'Custom animations', plain: 'Sections move into view as visitors scroll, buttons and cards react when touched or hovered, and transitions between sections are animated.' },
+    id: { name: 'Animasi khusus', plain: 'Bagian halaman muncul dengan gerakan saat digulir, tombol dan kartu bereaksi saat disentuh atau diarahkan kursor, dan perpindahan antar bagian dianimasikan.' },
+    ja: { name: 'オリジナルのアニメーション', plain: 'スクロールに合わせて各ブロックが動きながら表示され、ボタンやカードがタップ・カーソルに反応し、ブロック間の切り替えにも動きをつけます。' },
   },
   cms_admin: {
     en: { name: 'Update the site yourself', plain: 'A simple admin page to change text, photos and items without a developer.' },
@@ -114,9 +119,9 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
 
   // Contact & communication
   live_chat: {
-    en: { name: 'Live chat', plain: 'A chat bubble so visitors can ask questions and you answer in real time.' },
-    id: { name: 'Live chat', plain: 'Gelembung chat agar pengunjung bisa bertanya dan Anda jawab langsung.' },
-    ja: { name: 'ライブチャット', plain: 'チャットの吹き出しから質問を受け、その場で答えられます。' },
+    en: { name: 'Live chat', plain: 'A chat bubble on the site using a free chat service (such as Tawk.to); you reply from its app on your phone.' },
+    id: { name: 'Live chat', plain: 'Gelembung chat di pojok website memakai layanan chat gratis (misalnya Tawk.to); Anda membalas dari aplikasinya di HP.' },
+    ja: { name: 'ライブチャット', plain: '無料のチャットサービス（Tawk.to など）を使ったチャット窓をサイトに設置し、スマホのアプリから返信できます。' },
   },
   newsletter: {
     en: { name: 'Newsletter sign-up', plain: 'Collect email addresses so you can send news and promos later.' },
@@ -141,9 +146,9 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
 
   // Content & presentation
   blog_section: {
-    en: { name: 'Blog / news', plain: 'Publish articles or news with categories, so the site stays fresh and gets found.' },
-    id: { name: 'Blog / berita', plain: 'Terbitkan artikel atau berita berkategori agar website tetap segar dan mudah ditemukan.' },
-    ja: { name: 'ブログ・お知らせ', plain: 'カテゴリつきで記事を公開し、サイトを新鮮に保って検索にも強くします。' },
+    en: { name: 'Blog / news', plain: 'A list of articles by category and a reading page for each article.' },
+    id: { name: 'Blog / berita', plain: 'Halaman daftar artikel per kategori dan halaman baca untuk setiap artikel.' },
+    ja: { name: 'ブログ・お知らせ', plain: 'カテゴリ別の記事一覧と、記事ごとの詳細ページ。' },
   },
   portfolio_filter: {
     en: { name: 'Filterable portfolio / catalog', plain: 'Show many items with filters and a detail page for each one.' },
@@ -168,19 +173,19 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
 
   // Marketing & SEO
   seo_advanced: {
-    en: { name: 'Advanced Google optimization', plain: 'Keyword research and in-depth optimization of every page to rank for the searches that matter.' },
-    id: { name: 'Optimasi Google lanjutan', plain: 'Riset kata kunci dan optimasi mendalam tiap halaman agar muncul di pencarian yang penting.' },
-    ja: { name: '本格的なGoogle対策', plain: 'キーワード調査と全ページの作り込みで、狙った検索で上位を取ります。' },
+    en: { name: 'Keyword research & per-page tuning', plain: 'We find 10–20 phrases your customers type into Google, then adjust each page\'s title, description and text around them. No specific position in Google is promised.' },
+    id: { name: 'Riset kata kunci & penyesuaian tiap halaman', plain: 'Kami mencari 10–20 kata yang diketik calon pelanggan di Google untuk usaha Anda, lalu menyesuaikan judul, deskripsi, dan isi setiap halaman dengan kata-kata itu. Tidak menjamin posisi tertentu di Google.' },
+    ja: { name: 'キーワード調査とページごとの調整', plain: 'お客様が Google で入力する言葉を10〜20個調べ、各ページのタイトル・説明文・本文をそれに合わせて調整します。検索順位はお約束できません。' },
   },
   conversion_tracking: {
-    en: { name: 'Ad tracking', plain: 'Measure which ads on Meta, Google or TikTok bring real customers.' },
-    id: { name: 'Tracking iklan', plain: 'Ukur iklan mana di Meta, Google, atau TikTok yang benar-benar mendatangkan pelanggan.' },
-    ja: { name: '広告の効果測定', plain: 'Meta・Google・TikTok のどの広告が実際に客を連れてくるか測れます。' },
+    en: { name: 'Ad tracking (Meta, Google, TikTok)', plain: 'We install your ad platforms\' tracking code and mark key actions (form sent, WhatsApp click, purchase) so they show up in your ad reports.' },
+    id: { name: 'Pelacak iklan (Meta, Google, TikTok)', plain: 'Kami pasang kode pelacak dari platform iklan Anda dan menandai aksi penting (isi form, klik WhatsApp, pembelian) supaya tercatat di laporan iklan Anda.' },
+    ja: { name: '広告の計測設定（Meta・Google・TikTok）', plain: '広告媒体の計測タグを設置し、フォーム送信・WhatsApp のクリック・購入などの行動を記録して、広告レポートに表示されるようにします。' },
   },
   popup_promo: {
-    en: { name: 'Promo pop-up', plain: 'A pop-up for a promo, voucher or free download that turns visitors into leads.' },
-    id: { name: 'Pop-up promo', plain: 'Pop-up promo, voucher, atau unduhan gratis yang mengubah pengunjung jadi calon pelanggan.' },
-    ja: { name: 'ポップアップ告知', plain: 'キャンペーンやクーポン、資料請求のポップアップで見込み客を獲得。' },
+    en: { name: 'Promo pop-up', plain: 'A small window shown once per visitor with a promo, voucher or free file; visitors leave their email to get it.' },
+    id: { name: 'Pop-up promo', plain: 'Jendela kecil yang muncul sekali per pengunjung berisi promo, voucher, atau file gratis; pengunjung mengisi email untuk mendapatkannya.' },
+    ja: { name: 'ポップアップ告知', plain: '訪問者ごとに1回だけ表示される小窓で、キャンペーン・クーポン・無料資料を案内し、メールアドレスと引き換えにお渡しします。' },
   },
   social_feed: {
     en: { name: 'Instagram feed', plain: 'Your latest social media posts appear on the site automatically.' },
@@ -207,9 +212,9 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
 
   // Admin & management
   reports_dashboard: {
-    en: { name: 'Reports & charts', plain: 'See sales, sign-ups or bookings at a glance with simple charts.' },
-    id: { name: 'Laporan & grafik', plain: 'Lihat penjualan, pendaftaran, atau booking sekilas lewat grafik sederhana.' },
-    ja: { name: 'レポートとグラフ', plain: '売上・登録・予約の状況をシンプルなグラフで把握。' },
+    en: { name: 'Reports & charts', plain: 'An admin page with charts of orders, sign-ups or bookings per day, week and month.' },
+    id: { name: 'Laporan & grafik', plain: 'Halaman admin berisi grafik jumlah pesanan, pendaftaran, atau booking per hari, minggu, dan bulan.' },
+    ja: { name: 'レポートとグラフ', plain: '注文・登録・予約の件数を日・週・月ごとのグラフで見られる管理ページ。' },
   },
   data_export: {
     en: { name: 'Export to Excel', plain: 'Download your data (orders, members, leads) as an Excel or CSV file.' },
@@ -271,9 +276,9 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
     ja: { name: '予約カレンダー', plain: '空いている日時をお客様自身が選んで予約できます。' },
   },
   booking_reminder: {
-    en: { name: 'Appointment reminders', plain: 'Customers get a reminder before their appointment, so fewer no-shows.' },
-    id: { name: 'Pengingat jadwal', plain: 'Pelanggan dapat pengingat sebelum jadwalnya, sehingga lebih sedikit yang tidak datang.' },
-    ja: { name: '予約リマインド', plain: '来店前にリマインドが届くので、無断キャンセルが減ります。' },
+    en: { name: 'Appointment reminders', plain: 'Customers automatically get a reminder email the day before their appointment.' },
+    id: { name: 'Pengingat jadwal', plain: 'Pelanggan otomatis menerima email pengingat sehari sebelum jadwalnya.' },
+    ja: { name: '予約リマインド', plain: 'ご予約の前日に、お客様へ自動でリマインドメールが届きます。' },
   },
   multi_staff_schedule: {
     en: { name: 'Schedules per staff / branch', plain: 'Each staff member or branch has its own hours and bookings.' },
@@ -310,9 +315,9 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
 
   // Integrations & AI
   api_integration: {
-    en: { name: 'Connect another service', plain: 'Link the site to a tool you already use, such as accounting, CRM or a marketplace. Priced per service.', unit: 'service' },
-    id: { name: 'Hubungkan layanan lain', plain: 'Sambungkan website ke aplikasi yang sudah Anda pakai, seperti akuntansi, CRM, atau marketplace. Dihitung per layanan.', unit: 'layanan' },
-    ja: { name: '外部サービス連携', plain: '会計・CRM・モールなど、今お使いのツールとつなぎます。サービスごとの料金です。', unit: 'サービス' },
+    en: { name: 'Connect another app', plain: 'Connect the site to one app you already use (accounting, CRM, a marketplace) so data moves automatically. Priced per app; we check it is possible first.', unit: 'app' },
+    id: { name: 'Hubungkan aplikasi lain', plain: 'Menyambungkan website ke satu aplikasi yang Anda pakai (akuntansi, CRM, atau marketplace) supaya data berpindah otomatis. Dihitung per aplikasi; kelayakannya kami cek dulu.', unit: 'aplikasi' },
+    ja: { name: '外部アプリ連携', plain: 'お使いのアプリ（会計・CRM・モールなど）1つとサイトをつなぎ、データを自動でやり取りします。アプリごとの料金で、連携できるかを先に確認します。', unit: 'アプリ' },
   },
   sheets_sync: {
     en: { name: 'Google Sheets sync', plain: 'Form entries or orders are added to a Google Sheet automatically.' },
@@ -332,14 +337,14 @@ export const FEATURE_COPY: Record<string, FeatureCopy> = {
 
   // Security, legal & performance
   spam_protection: {
-    en: { name: 'Spam protection', plain: 'Stops bots from flooding your forms with spam.' },
-    id: { name: 'Anti-spam', plain: 'Mencegah bot membanjiri form Anda dengan spam.' },
-    ja: { name: 'スパム対策', plain: 'ボットによるフォームの大量送信を防ぎます。' },
+    en: { name: 'Spam protection', plain: 'A bot check on every form, so automated spam is filtered out before it reaches your inbox.' },
+    id: { name: 'Anti-spam', plain: 'Pemeriksaan anti-bot di setiap form, sehingga kiriman spam otomatis tersaring sebelum masuk ke email Anda.' },
+    ja: { name: 'スパム対策', plain: 'すべてのフォームにボット判定を入れ、自動送信のスパムを受信前にふるい分けます。' },
   },
   legal_pages: {
-    en: { name: 'Privacy, terms & cookie notice', plain: 'Privacy policy and terms pages plus a cookie notice, so you meet basic legal requirements.' },
-    id: { name: 'Halaman privasi, syarat & cookie', plain: 'Halaman kebijakan privasi dan syarat, plus pemberitahuan cookie, untuk memenuhi aturan dasar.' },
-    ja: { name: 'プライバシー・規約・Cookie表示', plain: 'プライバシーポリシーと利用規約、Cookie のお知らせで最低限の法令対応をします。' },
+    en: { name: 'Privacy, terms & cookie notice', plain: 'Privacy policy and terms pages from a standard template adapted to your business, plus a cookie notice. Not a substitute for legal advice.' },
+    id: { name: 'Halaman privasi, syarat & cookie', plain: 'Halaman kebijakan privasi dan syarat & ketentuan dari template standar yang disesuaikan dengan bisnis Anda, plus pemberitahuan cookie. Bukan pengganti nasihat hukum.' },
+    ja: { name: 'プライバシー・規約・Cookie表示', plain: '標準テンプレートを御社向けに調整したプライバシーポリシーと利用規約、Cookie のお知らせ。法律相談の代わりにはなりません。' },
   },
   pwa: {
     en: { name: 'Installable on phones', plain: 'Visitors can add the site to their home screen and open it like an app.' },
@@ -359,7 +364,7 @@ export const CATEGORY_COPY: Record<string, Record<Locale, string>> = {
   booking: { en: 'Booking & scheduling', id: 'Booking & jadwal', ja: '予約・スケジュール' },
   learning: { en: 'Courses & membership', id: 'Kursus & membership', ja: '講座・会員制' },
   integration: { en: 'Integrations & AI', id: 'Integrasi & AI', ja: '外部連携・AI' },
-  trust: { en: 'Security, legal & performance', id: 'Keamanan, legal & performa', ja: 'セキュリティ・法務・表示速度' },
+  trust: { en: 'Security, legal & extras', id: 'Keamanan, legal & lainnya', ja: 'セキュリティ・法務・その他' },
 };
 
 /** Short names for each page type in pricing.json (page_types), shown when the AI's own page name is missing. */

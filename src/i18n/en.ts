@@ -366,10 +366,10 @@ en.services_list = {
       title: 'Company Profile Website Development | Fixed Price | Skyland',
       description: 'Professional company profile websites that build trust and bring in leads. Mobile-friendly, SEO-ready, fixed price from the start.',
       h1: 'Company profile websites that win trust',
-      intro: 'Your website is often the first meeting with a new client. We design a clear, fast company profile that explains what you do, shows proof and makes it easy to contact you.',
+      intro: 'Your website is often the first meeting with a new client. We design a clear company profile that explains what you do, shows proof and makes it easy to contact you.',
       benefits: [
         ['Look established from day one', 'A clean, modern design that matches your brand and builds instant credibility.'],
-        ['Found on Google', 'Semantic structure, fast loading and on-page SEO so customers can find you.'],
+        ['Ready for Google Search', 'Titles and descriptions on every page, a sitemap, and registration with Google Search Console.'],
         ['More inquiries', 'Clear calls to action, WhatsApp and contact forms on every page.'],
       ],
       faqs: [
@@ -386,13 +386,13 @@ en.services_list = {
     url: 'launch.yourbrand.com',
     seo: {
       title: 'Landing Page Development for Campaigns & Ads | Skyland',
-      description: 'High-converting landing pages for product launches, ads and events. Fast, mobile-first and ready in about 1–2 weeks at a fixed price.',
-      h1: 'Landing pages built to convert',
-      intro: 'One page, one goal. We build focused landing pages that load fast, tell a clear story and push visitors to act, whether that is buying, booking or signing up.',
+      description: 'Single-goal landing pages for product launches, ads and events. Mobile-first and ready in about 1–2 weeks at a fixed price.',
+      h1: 'Landing pages with one clear goal',
+      intro: 'One page, one goal. We build focused landing pages that tell one clear story and lead to one action button, whether that is buying, booking or signing up.',
       benefits: [
-        ['Built for ads', 'Fast loading and clear structure help your ad spend work harder.'],
+        ['Built for ads', 'One goal per page, and ad tracking for Meta, Google or TikTok can be installed from day one.'],
         ['Ready quickly', 'Most landing pages are live in about 1–2 weeks.'],
-        ['Measurable', 'Analytics and conversion tracking can be set up from day one.'],
+        ['Measurable', 'Visitor statistics (Google Analytics) and ad tracking can be set up from day one.'],
       ],
       faqs: [
         ['What is the difference between a landing page and a website?', 'A landing page is a single page with one goal, ideal for campaigns. A website has several pages for a broader audience.'],
@@ -410,7 +410,7 @@ en.services_list = {
       title: 'E-commerce Website Development | Online Store | Skyland',
       description: 'Custom online stores with product catalog, cart, payment gateway (Stripe, Midtrans, Xendit) and order management. Fixed price, you own everything.',
       h1: 'Online stores that are easy to buy from',
-      intro: 'Sell directly to your customers without marketplace fees. We build fast online stores with a clean catalog, smooth checkout and the payment and shipping options your market expects.',
+      intro: 'Sell directly to your customers without marketplace fees. We build online stores with a clean catalog, a step-by-step checkout and the payment and shipping options your market expects.',
       benefits: [
         ['No marketplace commission', 'Your own store, your own customer data and margins.'],
         ['Payments that fit your market', 'Stripe for global customers, Midtrans or Xendit for Indonesia.'],
@@ -430,7 +430,7 @@ en.services_list = {
     url: 'yourname.com',
     seo: {
       title: 'Portfolio Website Development for Creatives & Professionals | Skyland',
-      description: 'A personal portfolio website that showcases your best work and helps you get hired. Beautiful, fast and affordable with a fixed price.',
+      description: 'A personal portfolio website that shows your best work and how to reach you, ready to send to clients and recruiters. Fixed price.',
       h1: 'Portfolio websites that get you hired',
       intro: 'Stand out from a PDF CV or a crowded social profile. We build a personal site that presents your best work, your story and an easy way to contact you.',
       benefits: [
@@ -501,7 +501,7 @@ en.services_list = {
       intro: 'When off-the-shelf tools do not fit, we build your own platform: SaaS products, dashboards, marketplaces and internal tools, including AI features.',
       benefits: [
         ['Clear scope first', 'The AI consultation maps features before any code is written.'],
-        ['Modern, scalable stack', 'Fast, secure and cheap to host.'],
+        ['Modern, scalable stack', 'Built on current, maintained frameworks, with low hosting costs.'],
         ['AI-ready', 'Chatbots, generators and automations with LLM APIs.'],
       ],
       faqs: [
@@ -512,18 +512,18 @@ en.services_list = {
   },
   blog: {
     name: 'Blog & Media',
-    desc: 'Publish articles and news that rank on Google.',
+    desc: 'Publish articles and news, organised by category.',
     forWho: 'writers, communities, media outlets',
     headline: 'Stories Worth Reading',
     url: 'yourmagazine.com',
     seo: {
       title: 'Blog & News Website Development | SEO-Friendly | Skyland',
-      description: 'Fast, SEO-friendly blog and media websites with an easy CMS, categories and search. Fixed price, built to rank on Google.',
-      h1: 'Blog & media websites built to rank',
-      intro: 'Great writing deserves a fast, readable home. We build blogs and media sites with a simple CMS, clean typography and technical SEO baked in.',
+      description: 'Blog and media websites with an easy admin, categories, search, and pages set up for Google Search. Fixed price.',
+      h1: 'Blog & media websites, ready for Google Search',
+      intro: 'Great writing deserves a readable home. We build blogs and media sites with a simple admin, clean typography, and titles, descriptions and a sitemap set up for Google from the start.',
       benefits: [
         ['Write with ease', 'A simple editor for publishing articles, images and categories.'],
-        ['SEO-first', 'Structured data, sitemaps and fast pages that Google loves.'],
+        ['Set up for Google', 'Structured data, a sitemap and registration with Google Search Console.'],
         ['Grow an audience', 'Newsletter signup and social sharing built in.'],
       ],
       faqs: [

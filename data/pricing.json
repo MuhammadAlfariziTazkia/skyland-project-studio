@@ -657,7 +657,7 @@
     {
       "id": "custom_animation",
       "category": "content",
-      "label": "Animasi & Interaksi Custom",
+      "label": "Animasi saat digulir, efek tombol/kartu, transisi antar bagian",
       "est_hours": 5,
       "price": {
         "ID": 475000,
@@ -729,7 +729,7 @@
     {
       "id": "analytics",
       "category": "marketing",
-      "label": "Setup Analytics & Tracking",
+      "label": "Pasang Google Analytics + akses untuk klien",
       "est_hours": 1,
       "price": {
         "ID": 100000,
@@ -741,7 +741,7 @@
     {
       "id": "seo_basic",
       "category": "marketing",
-      "label": "SEO Dasar & Optimasi Kecepatan",
+      "label": "Daftar ke Google Search (judul & deskripsi tiap halaman, sitemap, Google Search Console)",
       "est_hours": 3,
       "price": {
         "ID": 275000,
@@ -751,9 +751,22 @@
       "design_bearing": true
     },
     {
+      "id": "google_business",
+      "category": "marketing",
+      "label": "Profil bisnis di Google Maps (buat/rapikan Google Business Profile, ajukan verifikasi)",
+      "est_hours": 2,
+      "price": {
+        "ID": 175000,
+        "JP": 6000,
+        "GLOBAL": 55
+      },
+      "design_bearing": false,
+      "external_dependency": true
+    },
+    {
       "id": "seo_advanced",
       "category": "marketing",
-      "label": "SEO Lanjutan (riset keyword, schema, optimasi tiap halaman)",
+      "label": "Riset kata kunci & penyesuaian judul/deskripsi/isi tiap halaman",
       "est_hours": 10,
       "price": {
         "ID": 925000,
@@ -765,7 +778,7 @@
     {
       "id": "conversion_tracking",
       "category": "marketing",
-      "label": "Pixel Iklan & Tracking Konversi (Meta/Google/TikTok)",
+      "label": "Pasang pelacak iklan (Meta/Google/TikTok) + tandai aksi penting",
       "est_hours": 2,
       "price": {
         "ID": 175000,
@@ -1108,7 +1121,7 @@
     {
       "id": "api_integration",
       "category": "integration",
-      "label": "Integrasi Layanan Pihak Ketiga (per layanan)",
+      "label": "Hubungkan ke aplikasi lain (per aplikasi, kelayakan dicek dulu)",
       "est_hours": 14,
       "price": {
         "ID": 1300000,
@@ -1176,7 +1189,7 @@
     {
       "id": "legal_pages",
       "category": "trust",
-      "label": "Halaman Privasi/Syarat + Cookie Banner",
+      "label": "Halaman privasi & syarat (template disesuaikan) + pemberitahuan cookie",
       "est_hours": 1,
       "price": {
         "ID": 100000,

@@ -112,6 +112,26 @@ satu kali per proyek; `unit: page` dikali **contentPages**; `unit: item` dikali
 quantity 1–10. Duplicate ID fitur hanya dihitung pertama kali. Setiap fitur
 punya `design_bearing`; hanya yang `true` disentuh pengali desain/konten.
 
+## Aturan copy item: pekerjaan, bukan hasil
+
+Setiap item yang dilihat klien (nama + kalimat `plain` di `FEATURE_COPY`,
+deskripsi paket, kategori, daftar "termasuk di setiap proyek") menyebut **apa
+yang dibangun atau dikerjakan**, bukan hasil yang tidak bisa dijamin studio.
+Tidak ada "cepat dibuka", "premium", "mudah ditemukan", "lebih banyak
+pelanggan", "ranking", "konversi", atau "memenuhi aturan hukum". Hasil yang
+bergantung pihak lain disebutkan apa adanya (verifikasi Google, posisi di hasil
+pencarian ditentukan Google). Kalimat `plain` bahasa Inggris juga katalog yang
+dibaca AI, dan prompt AI melarang alasan fitur yang menjanjikan hasil.
+`tests/pricing.test.ts` ("what we sell is work, not results") menolak kata-kata
+itu di EN/ID/JA, termasuk klaim peringkat/konversi/kecepatan di halaman layanan.
+
+Item Google dipisah menjadi dua pekerjaan yang jelas:
+
+| id | Pekerjaan | Jam |
+| --- | --- | ---: |
+| `seo_basic` — Daftar ke Google Search | Judul & deskripsi tiap halaman, sitemap, pendaftaran Google Search Console | 3 |
+| `google_business` — Profil bisnis di Google Maps | Buat/rapikan Google Business Profile (alamat, jam buka, foto, telepon, link), ajukan verifikasi; `external_dependency` (akun Google klien) | 2 |
+
 ## Formula runtime yang presisi
 
 `quote(plan, choices, locale, data?, promo?)` tidak menjalankan parsing Zod

@@ -1106,3 +1106,46 @@ describe('template price list (Kurohane, JP)', () => {
     for (const id of Object.keys(copy.demo)) expect(moduleIds).toContain(id);
   });
 });
+
+describe('what we sell is work, not results', () => {
+  // Every item a client sees in the consultation names what gets built or done. Promised outcomes ("loads
+  // fast", "easy to find", "more customers", "ranks on Google", "meets legal requirements") cannot be
+  // measured or guaranteed by the studio, so they are refused here in every language.
+  const PROMISES: Record<(typeof LOCALES)[number], RegExp> = {
+    en: /\b(fast|faster|loads? quickly|open quickly|speed|premium|persuasive|convincing|convert\w*|conversion|rank\w*|easy to find|gets? found|more customers|real customers|builds trust|eye-catching|legal requirements|fewer no-shows|turns visitors)\b/i,
+    id: /cepat|premium|meyakinkan|mudah ditemukan|konversi|ranking|kepercayaan|benar-benar mendatangkan|memenuhi aturan|lebih sedikit yang|tetap segar|menarik perhatian|mengubah pengunjung/i,
+    ja: /速|上位|上質|成果|信頼を築|見込み客を獲得|減ります|検索にも強く|連れてくる|法令対応/,
+  };
+
+  it('keeps promises out of every feature, package, category and "included" line', () => {
+    for (const l of LOCALES) {
+      const texts: [string, string][] = [
+        ...Object.entries(FEATURE_COPY).flatMap(([id, c]) => [[`feature ${id}`, c[l].name], [`feature ${id}`, c[l].plain]] as [string, string][]),
+        ...Object.entries(SERVICE_COPY).flatMap(([id, c]) => [[`service ${id}`, c[l].name], [`service ${id}`, c[l].plain]] as [string, string][]),
+        ...Object.entries(CATEGORY_COPY).map(([id, c]) => [`category ${id}`, c[l]] as [string, string]),
+        ...consultStrings[l].result.everyItems.map((t) => ['included', t] as [string, string]),
+      ];
+      for (const [where, text] of texts) expect(text, `${where}/${l}`).not.toMatch(PROMISES[l]);
+    }
+  });
+
+  it('keeps ranking, conversion and speed promises off the service pages', () => {
+    // Narrower than above: "ready in 1–2 weeks" is a delivery time we control, so only result claims are refused.
+    const RESULT: Record<(typeof LOCALES)[number], RegExp> = {
+      en: /\brank\w*|convert\w*|fast loading|load fast|fast pages|fast,|\bfast\b/i,
+      id: /ranking|konversi|loading cepat|yang cepat|cepat dan|halaman cepat/i,
+      ja: /上位|上がる|成果|速い|速く/,
+    };
+    for (const l of LOCALES) {
+      const services = getDict(l).services_list as Record<string, unknown>;
+      expect(JSON.stringify(services), l).not.toMatch(RESULT[l]);
+    }
+  });
+
+  it('sells a Google Maps business profile as its own, clearly scoped item', () => {
+    const gb = pricing.features.find((f) => f.id === 'google_business');
+    expect(gb?.category).toBe('marketing');
+    expect((gb as { external_dependency?: boolean }).external_dependency).toBe(true);
+    for (const l of LOCALES) expect(FEATURE_COPY.google_business[l].plain, l).toMatch(/Google/);
+  });
+});

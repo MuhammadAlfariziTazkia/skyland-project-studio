@@ -9,6 +9,29 @@ Dokumen ini adalah baseline untuk agent berikutnya. Temuan di bawah tidak
 otomatis menjadi backlog yang disetujui pemilik dan belum diperbaiki dalam
 tugas penyusunan dokumentasi ini.
 
+## Pembaruan 23 November 2026 — katalog konsultasi: pekerjaan, bukan hasil
+
+Item konsultasi AI ditulis ulang agar menyebut pekerjaan/kemampuan konkret dan
+tidak menjanjikan hasil (lihat
+[DOMAIN_PRICING.md](DOMAIN_PRICING.md#aturan-copy-item-pekerjaan-bukan-hasil)).
+
+- 15 item ditulis ulang di EN/ID/JA (`seo_basic`, `seo_advanced`,
+  `custom_animation`, `copywriting`, `analytics`, `blog_section`,
+  `conversion_tracking`, `popup_promo`, `booking_reminder`, `legal_pages`,
+  `spam_protection`, `live_chat`, `multilang`, `reports_dashboard`,
+  `api_integration`). Item baru `google_business` (Profil bisnis di Google Maps,
+  2 jam, Rp175.000 / ¥6.000 / $55). Jam dan harga item lain tidak berubah.
+- Deskripsi paket Company Profile, kategori `trust`, dan daftar "termasuk di
+  setiap proyek" ("Perbaikan bug gratis 30 hari setelah online", "https
+  (gembok)") ikut diperjelas. Prompt AI melarang alasan fitur yang menjanjikan
+  hasil.
+- Halaman layanan: klaim "cepat", "menghasilkan konversi", dan "ranking di
+  Google" diganti pekerjaan konkret. Teks `seo_basic` konsep Tegak dan Lembar
+  juga.
+- Verifikasi: 144 test (3 test baru menolak kata janji hasil), `check`, `build`.
+  Satu uji nyata `/api/plan` dengan brief kedai kopi: AI memilih
+  `google_business` dan alasan fiturnya menyebut pekerjaan, bukan hasil.
+
 ## Pembaruan 19 November 2026 — AI gaya rambut sungguhan (default mati)
 
 Percobaan; mati kecuali env `KUROHANE_AI=1` (belum di-set di Vercel). Dengan `KUROHANE_AI=1`, jalur kamera/album demo

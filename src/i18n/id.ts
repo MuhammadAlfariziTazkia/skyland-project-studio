@@ -322,10 +322,10 @@ id.services_list = {
       title: 'Jasa Pembuatan Website Company Profile Profesional | Skyland',
       description: 'Jasa pembuatan website company profile yang membangun kepercayaan dan mendatangkan klien. Responsif, SEO-ready, harga pasti sejak awal.',
       h1: 'Jasa pembuatan website company profile yang meyakinkan',
-      intro: 'Website sering menjadi pertemuan pertama dengan calon klien. Kami mendesain company profile yang jelas dan cepat, menjelaskan apa yang Anda kerjakan, menampilkan bukti, dan memudahkan orang menghubungi Anda.',
+      intro: 'Website sering menjadi pertemuan pertama dengan calon klien. Kami mendesain company profile yang jelas, menjelaskan apa yang Anda kerjakan, menampilkan bukti, dan memudahkan orang menghubungi Anda.',
       benefits: [
         ['Terlihat profesional sejak hari pertama', 'Desain bersih dan modern yang sesuai brand dan langsung membangun kepercayaan.'],
-        ['Mudah ditemukan di Google', 'Struktur rapi, loading cepat, dan SEO on-page agar pelanggan menemukan Anda.'],
+        ['Siap didaftarkan ke Google', 'Judul dan deskripsi di setiap halaman, sitemap, dan pendaftaran ke Google Search Console.'],
         ['Lebih banyak inquiry', 'Tombol aksi yang jelas, WhatsApp, dan form kontak di setiap halaman.'],
       ],
       faqs: [
@@ -342,13 +342,13 @@ id.services_list = {
     url: 'launch.brandanda.com',
     seo: {
       title: 'Jasa Pembuatan Landing Page untuk Iklan & Kampanye | Skyland',
-      description: 'Jasa pembuatan landing page yang cepat dan fokus konversi untuk peluncuran produk, iklan, dan event. Siap dalam 1–2 minggu dengan harga pasti.',
-      h1: 'Jasa pembuatan landing page yang menghasilkan konversi',
-      intro: 'Satu halaman, satu tujuan. Kami membuat landing page yang cepat, ceritanya jelas, dan mendorong pengunjung untuk bertindak: membeli, booking, atau mendaftar.',
+      description: 'Jasa pembuatan landing page dengan satu tujuan jelas untuk peluncuran produk, iklan, dan event. Rapi di HP, siap dalam 1–2 minggu dengan harga pasti.',
+      h1: 'Jasa pembuatan landing page dengan satu tujuan jelas',
+      intro: 'Satu halaman, satu tujuan. Kami membuat landing page dengan alur cerita yang jelas dan satu tombol aksi: membeli, booking, atau mendaftar.',
       benefits: [
-        ['Siap untuk iklan', 'Loading cepat dan struktur jelas membuat budget iklan lebih efektif.'],
+        ['Siap untuk iklan', 'Satu tujuan per halaman, dan pelacak iklan Meta, Google, atau TikTok bisa dipasang sejak awal.'],
         ['Cepat jadi', 'Kebanyakan landing page online dalam 1–2 minggu.'],
-        ['Terukur', 'Analytics dan tracking konversi bisa dipasang sejak awal.'],
+        ['Terukur', 'Statistik pengunjung (Google Analytics) dan pelacak iklan bisa dipasang sejak awal.'],
       ],
       faqs: [
         ['Apa bedanya landing page dan website?', 'Landing page adalah satu halaman dengan satu tujuan, cocok untuk kampanye. Website memiliki beberapa halaman untuk audiens yang lebih luas.'],
@@ -366,7 +366,7 @@ id.services_list = {
       title: 'Jasa Pembuatan Toko Online & Website E-commerce | Skyland',
       description: 'Jasa pembuatan toko online dengan katalog produk, keranjang, payment gateway (Midtrans, Xendit), ongkir otomatis, dan admin pesanan. Harga pasti.',
       h1: 'Jasa pembuatan toko online yang memudahkan pembeli',
-      intro: 'Jual langsung ke pelanggan tanpa potongan marketplace. Kami membuat toko online yang cepat dengan katalog rapi, checkout lancar, serta pilihan pembayaran dan pengiriman yang pelanggan Anda butuhkan.',
+      intro: 'Jual langsung ke pelanggan tanpa potongan marketplace. Kami membuat toko online dengan katalog rapi, checkout bertahap yang jelas, serta pilihan pembayaran dan pengiriman yang pelanggan Anda butuhkan.',
       benefits: [
         ['Tanpa komisi marketplace', 'Toko sendiri, data pelanggan dan margin milik Anda.'],
         ['Pembayaran lengkap', 'Midtrans atau Xendit untuk Indonesia, Stripe untuk pelanggan luar negeri.'],
@@ -386,7 +386,7 @@ id.services_list = {
     url: 'namaanda.com',
     seo: {
       title: 'Jasa Pembuatan Website Portofolio Pribadi | Skyland',
-      description: 'Jasa pembuatan website portofolio yang menampilkan karya terbaik Anda dan membantu Anda direkrut. Cantik, cepat, dan terjangkau dengan harga pasti.',
+      description: 'Jasa pembuatan website portofolio yang menampilkan karya terbaik dan kontak Anda, siap dikirim ke klien atau perekrut. Harga pasti dan terjangkau.',
       h1: 'Jasa pembuatan website portofolio yang membuat Anda dilirik',
       intro: 'Tampil beda dari CV PDF atau profil media sosial yang ramai. Kami membuat website pribadi yang menampilkan karya terbaik, cerita Anda, dan cara mudah untuk menghubungi Anda.',
       benefits: [
@@ -457,7 +457,7 @@ id.services_list = {
       intro: 'Saat aplikasi jadi tidak cocok, kami bangun platform Anda sendiri: produk SaaS, dashboard, marketplace, dan sistem internal, termasuk fitur AI.',
       benefits: [
         ['Scope jelas di awal', 'Konsultasi AI memetakan fitur sebelum satu baris kode ditulis.'],
-        ['Teknologi modern & scalable', 'Cepat, aman, dan murah untuk di-hosting.'],
+        ['Teknologi modern & scalable', 'Dibangun dengan framework terkini yang masih dirawat, biaya hosting rendah.'],
         ['Siap AI', 'Chatbot, generator, dan otomasi dengan API LLM.'],
       ],
       faqs: [
@@ -468,18 +468,18 @@ id.services_list = {
   },
   blog: {
     name: 'Blog & Media',
-    desc: 'Terbitkan artikel dan berita yang muncul di Google.',
+    desc: 'Terbitkan artikel dan berita per kategori.',
     forWho: 'penulis, komunitas, media',
     headline: 'Cerita yang Layak Dibaca',
     url: 'majalahanda.com',
     seo: {
       title: 'Jasa Pembuatan Website Blog & Portal Berita SEO-Friendly | Skyland',
-      description: 'Jasa pembuatan website blog dan media yang cepat dan SEO-friendly, dengan CMS mudah, kategori, dan pencarian. Harga pasti, dibuat untuk ranking di Google.',
-      h1: 'Jasa pembuatan website blog & media yang SEO-friendly',
-      intro: 'Tulisan yang bagus layak mendapat rumah yang cepat dan nyaman dibaca. Kami membuat blog dan situs media dengan CMS sederhana, tipografi bersih, dan SEO teknis bawaan.',
+      description: 'Jasa pembuatan website blog dan media dengan admin yang mudah, kategori, pencarian, dan halaman yang disiapkan untuk Google Search. Harga pasti.',
+      h1: 'Jasa pembuatan website blog & media yang siap untuk Google Search',
+      intro: 'Tulisan yang bagus layak mendapat rumah yang nyaman dibaca. Kami membuat blog dan situs media dengan admin sederhana, tipografi bersih, serta judul, deskripsi, dan sitemap untuk Google sejak awal.',
       benefits: [
         ['Menulis jadi mudah', 'Editor sederhana untuk menerbitkan artikel, gambar, dan kategori.'],
-        ['SEO sejak awal', 'Structured data, sitemap, dan halaman cepat yang disukai Google.'],
+        ['Disiapkan untuk Google', 'Data terstruktur, sitemap, dan pendaftaran ke Google Search Console.'],
         ['Kembangkan pembaca', 'Form newsletter dan tombol share bawaan.'],
       ],
       faqs: [
