@@ -5,8 +5,8 @@ import heroSiteId from '../../assets/hero-site-id.png';
 import heroSiteJa from '../../assets/hero-site-ja.png';
 import { getDict } from '../../i18n';
 import { ROUTES } from '../../i18n/routes';
-import { demoQuote } from '../../lib/demo';
-import { foundingOffer, foundingSpotsLeft, formatPrice } from '../../lib/pricing';
+
+import { foundingOffer, foundingSpotsLeft } from '../../lib/pricing';
 import type { Locale } from '../../lib/schemas';
 
 interface Props { locale: Locale }
@@ -16,16 +16,15 @@ const offer = foundingOffer;
 const spotsLeft = foundingSpotsLeft();
 const HERO: Record<Locale, ImageMetadata> = { en: heroSiteEn, id: heroSiteId, ja: heroSiteJa };
 const heroSite = HERO[locale];
-const demo = demoQuote(locale);
-const samplePrice = formatPrice(demo.total, demo.region);
 const [planA, planB] = t.hero.planCard;
-const [priceA, priceB] = t.hero.priceCard(samplePrice);
+const priceA = t.how.steps[2][0];
+const priceB = t.how.checks[1];
 ---
 <section id="top" class="hero">
   <div class="container grid">
     <div class="copy">
       {spotsLeft > 0 && (
-        <div class="pill badge" data-anim><span class="dot" aria-hidden="true"></span>{t.hero.badge(offer.percent, offer.spots_total)}</div>
+        <div data-market-promo class="pill badge" data-anim><span class="dot" aria-hidden="true"></span>{t.hero.badge(offer.percent, offer.spots_total)}</div>
       )}
       <h1 data-anim>{t.hero.titleA} <span class="shimmer">{t.hero.titleB}</span></h1>
       <p class="lead big" data-anim>{t.hero.lead}</p>

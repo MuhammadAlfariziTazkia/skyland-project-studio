@@ -1,15 +1,16 @@
 ---
+import { labels } from '../MarketLabels';
 import ServiceIllustration from '../illustrations/ServiceIllustration.astro';
 import { getDict } from '../../i18n';
 import { ROUTES, SERVICE_KEYS, servicePath } from '../../i18n/routes';
-import { currencyOf, formatShort, packageWorkdays, regionFor, startingPrice } from '../../lib/pricing';
+import { entryOffer, currencyOf, formatShort, packageWorkdays, regionFor, startingPrice } from '../../lib/pricing';
 import type { Locale } from '../../lib/schemas';
 
 interface Props { locale: Locale }
 const { locale } = Astro.props;
 const t = getDict(locale);
 const region = regionFor(locale);
-const items = SERVICE_KEYS.map((key) => ({ key, ...t.services_list[key], from: formatShort(startingPrice(key, region), region), days: t.services.days(...packageWorkdays(key)), href: servicePath(key, locale) }));
+const items = SERVICE_KEYS.map((key) => ({ key, ...t.services_list[key], from: labels(r => key==='web_app' ? t.servicePage.priceOnRequest : formatShort(startingPrice(key,r),r)), days: labels(r => t.services.days(...(entryOffer(key,r)?.days ?? packageWorkdays(key)))), href: servicePath(key, locale) }));
 ---
 <section id="services" class="section svc" data-svc>
   <div class="container grid">
@@ -50,8 +51,8 @@ const items = SERVICE_KEYS.map((key) => ({ key, ...t.services_list[key], from: f
           </div>
           <div class="range">
             <span>{t.services.range}</span>
-            <b>{s.from}</b>
-            <small>{s.days}</small>
+            <b data-market-label={JSON.stringify(s.from)}>{s.from[region]}</b>
+            <small data-market-label={JSON.stringify(s.days)}>{s.days[region]}</small>
           </div>
         </div>
       ))}

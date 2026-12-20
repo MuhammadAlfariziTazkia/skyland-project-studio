@@ -75,7 +75,7 @@ const total = String(w.projects.length).padStart(2, '0');
     <Concepts locale={locale} />
 
     {foundingSpotsLeft() > 0 && (
-      <div class="next" data-reveal>
+      <div data-market-promo class="next" data-reveal>
         <div class="stack"><b>{w.nextTitle}</b><span>{w.nextText(foundingOffer.percent)}</span></div>
         <a class="btn btn-primary btn-sm" href="#offer">{w.nextCta} →</a>
       </div>

@@ -38,14 +38,12 @@ builder, dengan harga transparan, kepemilikan penuh, dan risiko awal rendah.
 - Rencana, mockup homepage, dan kalkulasi harga tersedia sebelum order.
 - Harga pasti untuk scope katalog yang masuk batas otomatis.
 - Kebutuhan custom menghasilkan rentang; proyek besar perlu diskusi.
-- Konfigurasi saat ini: tanpa DP, pelunasan 100% setelah website selesai dan
-  disetujui, sebelum launch/serah terima ke domain klien.
+- DP 30% untuk memulai. Pelunasan 70% setelah persetujuan, sebelum serah terima.
 - Dua putaran revisi desain dan 30 hari support setelah launch.
 - Hosting/domain dan biaya pihak ketiga dibayar klien ke provider; setup
   hosting, domain, dan SSL termasuk layanan pembangunan.
 - Source code, konten, domain, dan akun menjadi milik klien setelah pelunasan.
-- Diskon founding client saat ini default 20% untuk 5 slot; jumlah terpakai
-  dikelola manual oleh pemilik. Kode promo dapat menambah potongan hingga cap.
+- Pasar ID tidak menerima diskon. Pasar lain mengikuti kebijakan satu diskon.
 
 Janji tersebut sebagian berupa proses bisnis manual, bukan workflow yang
 diimplementasikan dalam aplikasi. Misalnya persetujuan desain, pembayaran,
@@ -74,33 +72,28 @@ telah dibangun sebagai bagian aplikasi Skyland.
 1. **Mengenal studio.** Home berisi hero, layanan, demo cara kerja, portfolio,
    alasan memilih Skyland, FAQ, founding offer, kontak. Delapan halaman layanan
    per bahasa memberi penjelasan lebih spesifik dan pintu masuk SEO.
-2. **Describe.** Pengguna mengisi kebutuhan 20–1.500 karakter, referensi opsional,
-   region harga, kesiapan konten, dan kecepatan pengerjaan.
-3. **Plan.** AI menentukan layanan, konteks bisnis, tindakan pengguna website,
-   halaman beserta section, fitur utama, saran opsional, asumsi, dan pertanyaan.
-   Pengguna bisa menambah/menghapus halaman konten, mengaktifkan fitur, mengubah
-   kuantitas item, menjawab pertanyaan, dan memakai satu revisi AI lewat UI.
-   Harga dan estimasi waktu berubah langsung tanpa panggilan AI tambahan.
-4. **Theme.** Pilih Minimal, Elegan, Futuristik, atau Ceria serta tingkat desain
-   template/semi custom/full custom. Tema dan tingkat desain adalah dua hal berbeda.
-5. **Result.** AI menulis konten homepage; renderer kode menghasilkan preview
-   desktop/mobile. Pengguna melihat fixed/range/discuss, rincian biaya, waktu,
-   diskon, biaya di luar harga, maintenance, dan dapat memasukkan kode promo.
-6. **Order.** Isi nama, email, WhatsApp, perusahaan/catatan opsional, dan persetujuan
-   privasi. Server memvalidasi, menghitung ulang, membuat ID penawaran, dan email.
-7. **Done.** Tampilkan ID `SKY-XXXXXXXX` serta link WhatsApp pemilik jika dikonfigurasi.
-   Pemilik meninjau scope dan melanjutkan pengerjaan secara manual.
+2. **Konsultasi.** Satu ide singkat sudah cukup. Sistem mengajukan 0–3
+   pertanyaan berdasarkan kebutuhan. Pengguna bisa memilih, menjawab dengan
+   kalimat sendiri, meminta saran, atau mengubah jawaban.
+3. **Penawaran.** Pengguna melihat biaya, hasil, batas pekerjaan dan jadwal
+   sebelum memilih desain atau mengisi kontak. Jika tersedia, pengguna bisa
+   membandingkan satu versi lebih hemat dengan cakupan lebih kecil. Editor
+   detail tersedia untuk rencana reguler. Lihat [aturan pilot](DOMAIN_PRICING.md).
+4. **Preview.** Tema dipilih otomatis dan bisa diganti. Pengguna melihat
+   contoh beranda desktop/mobile dan rincian penawaran sebelum memesan.
+5. **Order.** Isi nama, email, WhatsApp dan persetujuan privasi. Server
+   memvalidasi, menghitung ulang, membuat ID penawaran dan mengirim email.
+6. **Selesai.** Tampilkan ID dan tautan WhatsApp pemilik bila tersedia.
 
-Empat indikator langkah di UI menggabungkan result/order/done menjadi langkah
-keempat. Secara internal terdapat enam state. Progress disimpan di browser agar
-refresh bisa melanjutkan, bukan sinkronisasi akun/perangkat.
+Tiga indikator konsultasi baru mencakup konsultasi, penawaran dan preview.
+Draft lama dan paket dari halaman konsep tetap didukung. Persetujuan
+privasi selalu direset ketika memuat ulang.
 
 ## Bahasa dan pasar
 
-EN adalah default `/`; ID berada di `/id/`. Pemilihan bahasa EN menginisialisasi
-region GLOBAL/USD, ID menginisialisasi ID/IDR. Pengguna dapat mengganti region
-sendiri tanpa mengganti bahasa. Harga USD adalah tabel pasar global tersendiri,
-bukan konversi kurs saat ini.
+EN berada di `/`, ID di `/id/`, JA di `/ja/`. Pasar harga ID, JP atau
+GLOBAL mengikuti perangkat lewat `useMarket()`. Mengubah bahasa tidak
+mengganti mata uang. Tiap pasar punya tabel harga sendiri.
 
 Browser Indonesia dapat diarahkan EN → halaman ID yang setara berdasarkan
 zona waktu/bahasa browser. Pilihan manual bahasa disimpan dan mengalahkan deteksi.

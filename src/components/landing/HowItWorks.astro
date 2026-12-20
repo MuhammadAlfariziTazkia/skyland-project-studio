@@ -3,7 +3,9 @@ import ScaledFrame from '../ScaledFrame.astro';
 import { getDict } from '../../i18n';
 import { ROUTES } from '../../i18n/routes';
 import { demoQuote } from '../../lib/demo';
-import { formatPrice } from '../../lib/pricing';
+import { advisor } from '../../i18n/advisor';
+import { labels } from '../MarketLabels';
+import { formatPrice,regionFor } from '../../lib/pricing';
 import { renderMockup } from '../../lib/mockup/render';
 import { SAMPLE_MOCKUP } from '../../lib/mockup/samples';
 import { FEATURED_THEMES, THEMES, themeSwatchHtml } from '../../lib/mockup/themes';
@@ -14,8 +16,8 @@ const { locale } = Astro.props;
 const t = getDict(locale);
 const d = t.how.demo;
 const mockHtml = renderMockup(SAMPLE_MOCKUP[locale], 'elegant', { locale });
-const demo = demoQuote(locale);
-const price = formatPrice(demo.total, demo.region);
+const c=advisor(locale);
+const prices=labels(r=>formatPrice(demoQuote(locale,r).total,r));
 ---
 <section id="how" class="section how" data-how>
   <div class="container grid">
@@ -53,16 +55,19 @@ const price = formatPrice(demo.total, demo.region);
             <p>{d.sample}<span class="caret"></span></p>
             <div class="ta-foot"><span>{d.tip}</span><span>{d.sample.length}/1500</span></div>
           </div>
-          <div class="chips">{d.chips.map((c) => <span>{c}</span>)}</div>
+          <div class="chips">{d.chips.map((chip) => <span>{chip}</span>)}</div>
           <span class="fake-btn right">{d.generate} →</span>
         </div>
         <div class="view" data-how-view="1" hidden>
-          <span class="vs">{d.structure}</span>
-          <div class="table">{d.pages.map(([n, desc]) => <div><b>{n}</b><span>{desc}</span></div>)}</div>
-          <div class="bubble">{d.ask}</div>
-          <div class="added">{d.added}</div>
+          <span class="vt">{c.shop}</span>
+          <div class="table">{[c.infoOnly,c.chooseWa,c.choosePay,c.notSure].map(o=><div><b>{o}</b></div>)}</div>
+          <div class="bubble">{c.chooseWa}</div>
         </div>
         <div class="view" data-how-view="2" hidden>
+          <div class="price">
+            <div class="stack"><span class="vs">{c.wa}</span><b data-market-label={JSON.stringify(prices)}>{prices[regionFor(locale)]}</b><span class="final">{c.message}</span></div>
+            <span class="fake-btn">{c.preview}</span>
+          </div>
           <span class="vs">{d.pickStyle}</span>
           <div class="themes">
             {FEATURED_THEMES.map((id) => (
@@ -75,10 +80,7 @@ const price = formatPrice(demo.total, demo.region);
         </div>
         <div class="view" data-how-view="3" hidden>
           <div class="mock"><ScaledFrame html={mockHtml} title="Mockup" width={1200} height={1000} /></div>
-          <div class="price">
-            <div class="stack"><span class="vs">{d.priceLabel}</span><b>{price}</b><span class="final">{d.final}</span></div>
-            <span class="fake-btn">{d.order}</span>
-          </div>
+          <span class="fake-btn right">{d.order}</span>
         </div>
       </div>
     </div>

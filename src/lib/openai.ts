@@ -7,10 +7,11 @@ import pricing from '../../data/pricing.json';
 import { CATEGORY_COPY, FEATURE_COPY, PAGE_COPY, SERVICE_COPY } from '../i18n/catalog';
 import { HttpError } from './guard';
 import { env } from './env';
-import { FEATURE_IDS, FLOW_ACTORS, MockupSchema, PAGE_TYPE_IDS, PlanSchema, SERVICE_IDS, THEME_IDS, type Locale, type Mockup, type Plan } from './schemas';
+import { guardAnalysis, offlineAnalysis, type Analysis } from './advisor';
+import { INTENTS, NeedsSchema, FEATURE_IDS, FLOW_ACTORS, MockupSchema, PAGE_TYPE_IDS, PlanSchema, SERVICE_IDS, THEME_IDS, type Locale, type Mockup, type Plan } from './schemas';
 import { publicPages } from './pricing';
 import { THEMES } from './mockup/themes';
-import { devMockup, devMode, devPlan } from './dev-fixtures';
+import { devMockup, devMode, devPlan, travelMockup } from './dev-fixtures';
 
 const LANG: Record<Locale, string> = { en: 'English', id: 'Bahasa Indonesia', ja: '日本語 (Japanese)' };
 
@@ -205,8 +206,8 @@ export async function chatJson(name: string, schema: object, messages: ChatMessa
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(55_000),
-  });
+    signal: AbortSignal.timeout(name==='consult'?25_000:55_000),
+  }).catch(()=>{throw new HttpError(502,'ai_busy')});
   if (!res.ok) {
     console.error('OpenAI error', res.status, await res.text());
     throw new HttpError(502, 'ai_busy');
@@ -220,6 +221,50 @@ export async function chatJson(name: string, schema: object, messages: ChatMessa
   if (choice.message.refusal) throw new HttpError(422, 'ai_refused');
   if (choice.finish_reason === 'length' || !choice.message.content) throw new HttpError(502, 'ai_truncated');
   return JSON.parse(choice.message.content);
+}
+
+const CONSULT_SCHEMA = obj({
+  needs:obj({
+    intent:{type:'string',enum:[...INTENTS]},
+    theme:{type:'string',enum:[...THEME_IDS]},
+    payment:{type:'string',enum:['unknown','later','online']},
+    items:{type:'integer'}, content:{type:'string',enum:['ready','partial','none']},
+    timeline:{type:'string',enum:['normal','priority','rush']},
+    design:{type:'string',enum:['template','semi_custom','full_custom']},extra:{type:'boolean'},
+  }),
+  plan:{anyOf:[PLAN_JSON_SCHEMA,{type:'null'}]},
+});
+
+export const consultSystem = (locale:Locale) => planSystem(locale) + `
+Select a theme from STYLES for every request. First classify the customer's actual needs. Do not invent features. The last clarification wins.
+Return needs and set plan to null for a simple request. Use these intent ids:
+unknown (ambiguous), travel (travel site only), shop (store without ordering details), booking (unspecified booking),
+profile (a simple one-page introduction), wa (up to 10 static listings ordered in WhatsApp),
+manual (reservation request with manual approval by one admin), auto (instant slot reservation),
+checkout (standard online shopping cart with payment), external (e.g. Traveloka, needs external availability),
+other (anything else). "Website travel" is travel. "Travel bisa booking" is booking, not auto.
+payment is unknown unless explicitly online or later. items is the count of listings requested or 0 when unspecified.
+Default to content ready (customer supplies text and photos), timeline normal and template design unless specified.
+Set extra true for ANY requirement not covered by these simple options (including extra pages, integrations,
+staff roles, copywriting, multiple languages, deadlines, bespoke design, unusual functionality or risky domains).
+For extra, other, external, over 10 items, or custom choices always provide a full plan following the instructions
+above including the explicitly requested features. Use customRequests for unsupported dependencies.
+For external, include availability sync as a custom request. Never silently replace a required feature.`;
+
+export async function consult(locale:Locale,description:string,reference:string,answers:{prompt:string;answer:string}[]=[]):Promise<Analysis> {
+  const brief=[description,...answers.map(a=>a.answer)].join('\n');
+  if (devMode()) return offlineAnalysis(brief,locale);
+  const raw = await chatJson('consult',CONSULT_SCHEMA,[
+    {role:'system',content:consultSystem(locale)},
+    {role:'user',content:JSON.stringify({description,reference,answers})},
+  ],6000,'light') as Analysis;
+  const result=guardAnalysis({needs:NeedsSchema.parse(raw.needs),plan:raw.plan?PlanSchema.parse(raw.plan):null},brief,locale);
+  if (!result.plan && ['other','external'].includes(result.needs.intent)) {
+    // Avoid another model call in the same serverless request. Missing scope
+    // can only produce a request for review, never a confirmed price.
+    result.fallback=true;
+  }
+  return result;
 }
 
 export async function createPlan(locale: Locale, description: string, reference: string): Promise<Plan> {
@@ -246,6 +291,7 @@ export function applyPatch(plan: Plan, p: PlanPatch): Plan {
     ...plan,
     // A revised plan is a consultation plan: the template price list covers only the template's own scope.
     template: undefined,
+    starter: undefined,
     serviceId: p.serviceId,
     pages: [
       ...plan.pages
@@ -282,14 +328,19 @@ export async function revisePlan(locale: Locale, description: string, plan: Plan
 
 // The copy does not depend on the visual style, so one mockup call serves every style the client tries.
 export async function createMockup(locale: Locale, description: string, plan: Plan): Promise<Mockup> {
-  if (devMode()) return devMockup(locale);
+  if (devMode()) {
+    if (/travel|wisata|旅行/i.test(description)) return travelMockup(locale,plan);
+    const mockup=devMockup(locale);
+    if (!plan.starter) return mockup;
+    return {...mockup,brandName:plan.projectName,hero:{...mockup.hero,headline:plan.summary,subheadline:plan.flows[0].does}};
+  }
   // Only what the homepage needs: public pages for the menu and what visitors can do there.
-  const brief = { service: plan.serviceId, projectName: plan.projectName, summary: plan.summary, audience: plan.audience, visitorsCan: plan.flows.filter((f) => f.who !== 'owner').map((f) => f.does), pages: publicPages(plan).map((p) => ({ name: p.name, sections: p.sections })) };
+  const brief = { service: plan.serviceId, projectName: plan.projectName, summary: plan.summary, limits: plan.assumptions, audience: plan.audience, visitorsCan: plan.flows.filter((f) => f.who !== 'owner').map((f) => f.does), pages: publicPages(plan).map((p) => ({ name: p.name, sections: p.sections })) };
   const raw = await chatJson(
     'homepage_mockup',
     MOCKUP_JSON_SCHEMA,
     [
-      { role: 'system', content: mockupSystem(locale) },
+      { role: 'system', content: mockupSystem(locale) + '\nThe plan and its limits are authoritative. Use the brief for industry and brand context only. Do not offer actions outside this plan, even if the original request mentioned them.' },
       { role: 'user', content: `Language: ${LANG[locale]}\n<client_brief>\n${description}\n</client_brief>\n<plan>${JSON.stringify(brief)}</plan>` },
     ],
     3000,

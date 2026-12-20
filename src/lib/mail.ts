@@ -1,3 +1,5 @@
+import { consultStrings } from '../i18n/consult';
+import { advisor } from '../i18n/advisor';
 import nodemailer from 'nodemailer';
 import { env } from './env';
 import pricing from '../../data/pricing.json';
@@ -30,7 +32,7 @@ const row = (k: string, v: string) => `<tr><td style="padding:6px 12px 6px 0;col
 
 function priceTable(q: Quote, lang: Locale) {
   const L =
-    lang === 'id'
+    lang === 'ja' ? {inc:'含む',free:'無料',price:'通常料金',total:'確定料金',est:'概算',discuss:'要相談'} : lang === 'id'
       ? { inc: 'termasuk', free: 'gratis', price: 'Harga normal', total: 'Total harga pasti', est: 'Estimasi (dikonfirmasi lewat obrolan singkat)', discuss: 'Perlu diskusi langsung' }
       : { inc: 'included', free: 'free', price: 'Normal price', total: 'Fixed total', est: 'Estimate (confirmed in a short call)', discuss: 'To be discussed' };
   const money = (n: number) => (n < 0 ? `−${formatPrice(-n, q.region)}` : formatPrice(n, q.region));
@@ -51,10 +53,15 @@ ${q.discounts
 <tr><td style="padding:10px 0;font-size:16px;font-weight:800">${label}</td><td style="text-align:right;font-size:18px;font-weight:800">${quotePriceText(q) || '—'}</td></tr></table>`;
 }
 
-function planHtml(o: OrderRequest, lang: Locale, forOwner = false) {
+function planHtml(o: OrderRequest, q:Quote, lang: Locale, forOwner = false) {
   const p = o.plan;
+  if (p.starter) {
+    const c=advisor(lang);
+    return h(c[p.starter.id]) + '<ul>' + [...p.flows.map(f=>f.does), ...p.assumptions].map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'
+      + '<p>'+esc(consultStrings[lang].result.workdays(...q.workdays))+'</p>';
+  }
   const L =
-    lang === 'id'
+    lang === 'ja' ? {flows:'機能',visitor:'訪問者',member:'会員',owner:'管理者',content:'ページ',featurePages:'機能ページ',memberArea:'会員ページ',admin:'管理画面',feats:'機能一覧',custom:'要相談',ass:'前提条件'} : lang === 'id'
       ? { flows: 'Yang bisa dilakukan', visitor: 'Pengunjung', member: 'Member', owner: 'Pemilik', content: 'Halaman konten (dihitung)', featurePages: 'Halaman yang ikut fitur', memberArea: 'Area member (setelah login)', admin: 'Panel admin', feats: 'Fitur', custom: 'Perlu diskusi', ass: 'Asumsi' }
       : { flows: 'What people can do', visitor: 'Visitor', member: 'Member', owner: 'Owner', content: 'Content pages (counted)', featurePages: 'Pages that come with a feature', memberArea: 'Member area (after login)', admin: 'Admin panel', feats: 'Features', custom: 'To discuss', ass: 'Assumptions' };
   const pages = visiblePages(p);
@@ -86,7 +93,7 @@ export async function sendOrderEmails(o: OrderRequest, q: Quote, id: string, moc
   const from = `"${SITE.name}" <${env('GMAIL_USER')}>`;
   const c = o.contact;
   const waNum = c.whatsapp.replace(/\D/g, '').replace(/^0/, '62');
-  const typeName = SERVICE_COPY[o.plan.serviceId].id.name;
+  const typeName = o.plan.starter ? advisor('id')[o.plan.starter.id] : SERVICE_COPY[o.plan.serviceId].id.name;
   const TO_DISCUSS: Record<Locale, string> = { en: 'to discuss', id: 'perlu diskusi', ja: '要相談' };
   const totalText = quotePriceText(q) || TO_DISCUSS[o.locale];
   const choice = (k: keyof typeof MULTIPLIER_COPY, v: string) => MULTIPLIER_COPY[k].options[v].id.label;
@@ -102,9 +109,10 @@ ${h('Kontak klien')}<table>${row('Nama', esc(c.name))}${c.company ? row('Perusah
 ${c.notes ? `${h('Catatan klien')}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(c.notes)}</p>` : ''}
 ${q.status !== 'fixed' ? `<p style="margin:16px 0 0;padding:12px 14px;background:#fff7e6;border:1px solid #f5d9a8;border-radius:10px;font-size:13.5px">⚠️ ${q.status === 'range' ? 'Ada kebutuhan di luar katalog: harga ditampilkan sebagai rentang, konfirmasi lewat obrolan singkat.' : 'Melebihi batas harga otomatis: angka tidak ditampilkan ke klien, perlu diskusi langsung.'}</p>` : ''}
 ${h('Brief asli')}<p style="margin:0;font-size:14px;color:#33415e;background:#f7faff;border-radius:10px;padding:12px 14px">${nl2br(o.description)}</p>
+${(o.answers??[]).map(t=>'<p>'+esc(t.prompt)+'<br>'+esc(t.answer)+'</p>').join('')}
 ${o.revision ? `${h('Permintaan revisi')}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(o.revision)}</p>` : ''}
 ${h('Ringkasan')}<table>${row('Jenis', typeName)}${row('Ringkasan', esc(o.plan.summary))}${row('Target', esc(o.plan.audience))}${o.plan.business ? row('Bisnis', esc(o.plan.business)) : ''}</table>
-${planHtml(o, 'id', true)}
+${planHtml(o, q, 'id', true)}
 ${h('Rincian harga')}${priceTable(q, 'id')}
 <p style="margin:20px 0 0;font-size:12.5px;color:#8a97b0">Lampiran: mockup homepage (buka file .html di browser) dan data konsultasi lengkap (.json).</p>
 </div>`);
@@ -112,19 +120,20 @@ ${h('Rincian harga')}${priceTable(q, 'id')}
   await t.sendMail({ from, to: owner, replyTo: `"${c.name}" <${c.email}>`, subject: `[Skyland] Order baru ${id}: ${o.plan.projectName || typeName} (${totalText})`, html: ownerHtml, attachments });
 
   const en = o.locale === 'en';
+  const ja = o.locale === 'ja';
   const pay = pricing.payment_terms;
   const clientHtml = box(`
-<div style="background:#2459e0;color:#fff;padding:20px 24px"><div style="font-size:12px;letter-spacing:.1em;opacity:.8">${en ? 'YOUR QUOTE' : 'PENAWARAN ANDA'} · ${id}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${en ? `Thanks, ${esc(c.name)}! We received your project.` : `Terima kasih, ${esc(c.name)}! Proyek Anda sudah kami terima.`}</div></div>
+<div style="background:#2459e0;color:#fff;padding:20px 24px"><div style="font-size:12px;letter-spacing:.1em;opacity:.8">${ja ? 'お見積もり' : en ? 'YOUR QUOTE' : 'PENAWARAN ANDA'} · ${id}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${ja ? `${esc(c.name)} 様、お申し込みありがとうございます。` : en ? `Thanks, ${esc(c.name)}! We received your project.` : `Terima kasih, ${esc(c.name)}! Proyek Anda sudah kami terima.`}</div></div>
 <div style="padding:8px 24px 24px">
 <p style="font-size:14.5px;line-height:1.6;color:#33415e">${
-    en
+    ja ? `1営業日以内にご連絡します。お見積もりの有効期間は${q.validDays}日です。` : en
       ? `We'll review your plan and contact you on WhatsApp or email within 1 business day to confirm the details and next steps. Your price is valid for ${q.validDays} days.`
       : `Kami akan meninjau rencana Anda dan menghubungi Anda lewat WhatsApp atau email dalam 1 hari kerja untuk konfirmasi detail dan langkah selanjutnya. Harga ini berlaku ${q.validDays} hari.`
   }</p>
-${planHtml(o, o.locale)}
-${h(en ? 'Price breakdown' : 'Rincian harga')}${priceTable(q, o.locale)}
+${planHtml(o, q, o.locale)}
+${h(ja ? '料金の内訳' : en ? 'Price breakdown' : 'Rincian harga')}${priceTable(q, o.locale)}
 <p style="font-size:13px;color:#6a7894;line-height:1.6">${
-    pay.down_payment_percent === 0
+    ja ? `着手時に${pay.down_payment_percent}％、承認後に${pay.final_payment_percent}％をお支払いください。ドメイン・サーバー・外部サービスは別料金です。` : pay.down_payment_percent === 0
       ? en
         ? 'Payment: nothing upfront. You pay in full after you approve the finished website, before it goes live. Hosting, domain and third-party subscriptions are paid directly to those providers.'
         : 'Pembayaran: tanpa DP. Anda bayar penuh setelah menyetujui website yang sudah jadi, sebelum online. Hosting, domain, dan langganan pihak ketiga dibayar langsung ke penyedianya.'
@@ -133,7 +142,7 @@ ${h(en ? 'Price breakdown' : 'Rincian harga')}${priceTable(q, o.locale)}
         : `Pembayaran: ${pay.down_payment_percent}% di awal, ${pay.final_payment_percent}% setelah Anda menyetujui website yang sudah jadi. Hosting, domain, dan langganan pihak ketiga dibayar langsung ke penyedianya.`
   }</p>
 <p style="font-size:13px;color:#6a7894">${
-    en
+    ja ? 'トップページのイメージを添付しました。ブラウザで開いてご確認ください。' : en
       ? 'Your homepage draft is attached — open it in any browser. It is an automatic draft made in seconds, without your real photos or content; the design we build starts there and gets better with you.'
       : 'Draft homepage Anda terlampir — buka di browser mana saja. Ini draft otomatis yang dibuat dalam hitungan detik, tanpa foto dan konten asli Anda; desain yang kami kerjakan dimulai dari sana lalu ditingkatkan bersama Anda.'
   }</p>
@@ -145,7 +154,7 @@ ${h(en ? 'Price breakdown' : 'Rincian harga')}${priceTable(q, o.locale)}
     from,
     to: `"${c.name}" <${c.email}>`,
     replyTo: owner,
-    subject: en ? `Your Skyland quote ${id}: ${totalText}` : `Penawaran Skyland ${id}: ${totalText}`,
+    subject: ja ? `Skyland お見積もり ${id} ${totalText}` : en ? `Your Skyland quote ${id}: ${totalText}` : `Penawaran Skyland ${id}: ${totalText}`,
     html: clientHtml,
     attachments: [attachments[0]],
   }).catch((err) => console.error('Client confirmation email failed', err));

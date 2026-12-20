@@ -6,8 +6,7 @@ export type Locale = (typeof LOCALES)[number];
 export const CURRENCIES = ['IDR', 'JPY', 'USD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
-// Price markets. The client picks one explicitly; it is never inferred from the chat language,
-// because UI language, the ordered site's language, the market and the currency are four separate choices.
+// The device determines the price market independently of the language of the brief.
 export const REGIONS = ['ID', 'JP', 'GLOBAL'] as const;
 export type Region = (typeof REGIONS)[number];
 export const SERVICE_IDS = pricing.services.map((s) => s.id) as [string, ...string[]];
@@ -69,7 +68,24 @@ export const QuestionSchema = z.object({
 });
 
 // `features` are switched on; `suggestions` are optional extras shown switched off (the client moves items between them).
+export const STARTERS = ['profile', 'wa', 'manual'] as const;
+export type Starter = (typeof STARTERS)[number];
+export const INTENTS = [...STARTERS, 'unknown', 'travel', 'booking', 'shop', 'auto', 'external', 'checkout', 'other'] as const;
+export const NeedsSchema = z.object({
+  intent: z.enum(INTENTS),
+  payment: z.enum(['unknown','later','online']),
+  items: z.number().int().min(0).max(1000000),
+  content: z.enum(['ready','partial','none']),
+  timeline: z.enum(['normal','priority','rush']),
+  design: z.enum(['template','semi_custom','full_custom']),
+  extra: z.boolean(),
+  theme: z.enum(THEME_IDS).optional(),
+});
+export type Needs = z.infer<typeof NeedsSchema>;
 const PlanObject = z.object({
+  starter: z.object({
+    id: z.enum(STARTERS), version: z.number().int().positive(), items: NeedsSchema.shape.items,
+  }).strict().optional(),
   serviceId: z.enum(SERVICE_IDS),
   projectName: text(80),
   summary: text(600),
@@ -114,7 +130,7 @@ export const PlanSchema = PlanObject.transform((plan) => {
 });
 export type Plan = z.output<typeof PlanSchema>;
 
-/** The price multipliers and region are chosen by the client in the UI, never guessed by the AI. */
+/** Only known catalog options can change a quote. Region comes from the device. */
 export const ChoicesSchema = z.object({
   region: z.enum(REGIONS),
   design: z.enum(DESIGN_IDS),
@@ -156,11 +172,21 @@ export const MockupSchema = z.object({
 });
 export type Mockup = z.output<typeof MockupSchema>;
 
+const AnswersSchema = z.array(z.object({prompt:text(240),answer:text(300)})).max(3);
 export const PlanRequestSchema = z.discriminatedUnion('mode', [
+  z.object({
+    mode: z.literal('consult'),
+    answers: AnswersSchema.default([]),
+    locale: z.enum(LOCALES),
+    description: z.string().trim().min(1).max(1500),
+    reference: text(200).optional().default(''),
+    website: z.string().max(0).optional(),
+    turnstileToken: z.string().max(2048).optional(),
+  }),
   z.object({
     mode: z.literal('create'),
     locale: z.enum(LOCALES),
-    description: z.string().trim().min(20).max(1500),
+    description: z.string().trim().min(1).max(1500),
     reference: text(200).optional().default(''),
     website: z.string().max(0).optional(), // honeypot
     turnstileToken: z.string().max(2048).optional(),
@@ -201,6 +227,9 @@ export const OrderRequestSchema = z.object({
   choices: ChoicesSchema,
   description: text(1500),
   revision: text(800).optional().default(''),
+  answers: AnswersSchema.optional(),
+  // Detect a stale screen. The server still computes the price independently.
+  reviewed: z.object({total:z.number().nonnegative(), totalHigh:z.number().nonnegative().optional(), status:z.enum(['fixed','range','discuss']), currency:z.enum(CURRENCIES)}).optional(),
   plan: PlanSchema,
   theme: z.enum(THEME_IDS),
   mockup: MockupSchema,

@@ -1,7 +1,7 @@
 import { env } from './env';
 // Used only by `astro dev` when OPENAI_API_KEY is empty, so the whole flow can be tried locally.
 import { SAMPLE_MOCKUP } from './mockup/samples';
-import { PlanSchema, type Locale, type Plan } from './schemas';
+import { MockupSchema, PlanSchema, type Locale, type Plan } from './schemas';
 
 export const devMode = () => import.meta.env.DEV && !env('OPENAI_API_KEY');
 
@@ -50,3 +50,27 @@ export function devPlan(locale: Locale, revised = false): Plan {
 }
 
 export const devMockup = (locale: Locale) => SAMPLE_MOCKUP[locale];
+
+
+// Local walkthrough for the travel example, scoped to the selected action.
+export function travelMockup(locale: Locale, plan: Plan) {
+  const translate = (id:string, en:string, ja:string) => ({id,en,ja})[locale];
+  const trips = translate('Perjalanan','Trips','旅のプラン');
+  const contact = translate('Hubungi kami','Contact us','お問い合わせ');
+  const action = plan.starter?.id === 'profile' ? contact : plan.features.some(f=>f.id==='booking_calendar')
+    ? translate('Pilih tanggal','Choose a date','日付を選ぶ')
+    : plan.features.some(f=>f.id==='contact_form') ? translate('Ajukan pesanan','Request a booking','予約を申し込む') : 'WhatsApp';
+  const items = [
+    {icon:'🌋',title:'Bromo',text:translate('Menanti matahari terbit','Watch the sunrise','朝日を眺める')},
+    {icon:'🌿',title:'Ubud',text:translate('Jelajah sawah','Walk the rice terraces','棚田を散策する')},
+    {icon:'🌊',title:'Lombok',text:translate('Menyusuri pantai','Explore the coast','海辺を歩く')},
+  ];
+  return MockupSchema.parse({
+    brandName:'Langkah',nav:[trips,contact],accent:'#167665',
+    hero:{eyebrow:'Langkah · Indonesia',headline:translate('Temukan sisi lain Indonesia','See another side of Indonesia','新しいインドネシアに出会う'),
+      subheadline:translate('Dari pegunungan Jawa hingga pesisir Lombok.','From the mountains of Java to the shores of Lombok.','ジャワの山々からロンボクの海岸まで。'),
+      primaryCta:action,secondaryCta:trips,icon:'🗺️'},
+    highlights:[], sections:[{kind:'cards',eyebrow:'Indonesia',title:trips,text:'',items},{kind:'cta',eyebrow:'',title:contact,text:action,items:[]}],
+    footerNote:'Langkah · Indonesia',
+  });
+}

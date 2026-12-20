@@ -1,3 +1,4 @@
+import { starterQuote, starterPrice, starterDays, HOURS_PER_DAY } from './starter';
 // Deterministic price engine for data/pricing.json (calculation.steps). Pure and isomorphic: the consultant
 // UI imports it for a live preview, and the API recomputes with it on every order (the server is authoritative).
 // The AI never sees or produces prices; it only picks ids that this engine prices.
@@ -37,6 +38,7 @@ export function withEnv(data: PricingData, e: Record<string, string | undefined>
   const f = data.founding_offer;
   return {
     ...data,
+    pilot: { ...data.pilot, enabled: data.pilot.enabled && e.PUBLIC_ID_PILOT !== '0' },
     founding_offer: {
       ...f,
       percent: num(e.PUBLIC_FOUNDING_PERCENT, f.percent),
@@ -50,6 +52,7 @@ export function withEnv(data: PricingData, e: Record<string, string | undefined>
 // Each key is read as a literal so Vite inlines it into the browser bundle too, which keeps the
 // consultant's live price identical to the price the server recomputes on order.
 const pricing: PricingData = withEnv(raw, {
+  PUBLIC_ID_PILOT: import.meta.env.PUBLIC_ID_PILOT,
   PUBLIC_FOUNDING_PERCENT: import.meta.env.PUBLIC_FOUNDING_PERCENT,
   PUBLIC_FOUNDING_SPOTS: import.meta.env.PUBLIC_FOUNDING_SPOTS,
   PUBLIC_FOUNDING_TAKEN: import.meta.env.PUBLIC_FOUNDING_TAKEN,
@@ -61,7 +64,7 @@ export const PRICING = pricing;
 export const foundingOffer = pricing.founding_offer;
 
 /** Productive hours per workday, used to turn extra est_hours into extra days on the timeline. */
-export const HOURS_PER_DAY = 6;
+export { HOURS_PER_DAY };
 
 /** Website type used for URLs and copy → service id in pricing.json. */
 export const SERVICE_PRICING_ID: Record<ServiceKey, string> = {
@@ -269,6 +272,7 @@ export function blockingDomains(plan: Plan, locale: Locale, data: PricingData = 
 export function quote(plan: Plan, choices: Choices, locale: Locale, data: PricingData = pricing, promo: Promo | null = null): Quote {
   // A template plan has its own price list. Delegating here, rather than at each caller, is what keeps the
   // concept panel, the consultant, the order API and the email on one number.
+  if (plan.starter) return starterQuote(plan, choices, locale, data);
   if (plan.template) return templateQuote(plan, choices, locale, data, promo);
   const svc = getService(plan.serviceId, data);
   const region = choices.region;
@@ -616,8 +620,15 @@ export function quotePriceText(q: Quote): string {
   return formatPrice(q.total, q.region);
 }
 
+export function entryOffer(key: ServiceKey, region: Region) {
+  const id = key === 'booking' ? 'manual' : key === 'company_profile' || key === 'landing' ? 'profile' : null;
+  if (!id) return null;
+  const price = starterPrice(id,region,pricing);
+  return price === null ? null : {id,price,days:starterDays(id,pricing)};
+}
+
 export function startingPrice(key: ServiceKey, region: Region): number {
-  return getService(SERVICE_PRICING_ID[key]).base[region];
+  return entryOffer(key,region)?.price ?? getService(SERVICE_PRICING_ID[key]).base[region];
 }
 
 export function packageWorkdays(key: ServiceKey): [number, number] {

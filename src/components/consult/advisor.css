@@ -1,0 +1,308 @@
+main.consult .inner:has(.cs):not(:has(.composer)) .intro {
+  display: none;
+}
+.cs:focus {
+  outline: none;
+}
+.cs.compact-guide {
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
+}
+.guide-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: #63718c;
+  font-size: 13px;
+  font-weight: 600;
+}
+.guide-steps li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.guide-steps li + li::before {
+  content: '';
+  width: clamp(20px, 6vw, 70px);
+  height: 1px;
+  background: #cad6eb;
+  margin: 0 8px 0 16px;
+}
+.guide-steps span {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  background: #e9effa;
+  font-size: 12px;
+}
+.guide-steps .active {
+  color: var(--blue);
+}
+.guide-steps .active span {
+  background: var(--blue);
+  color: white;
+}
+.cs .guide {
+  gap: 18px;
+  padding: clamp(18px, 4vw, 34px);
+  overflow-wrap: anywhere;
+}
+.cs .guide p {
+  margin: 0;
+  line-height: 1.6;
+}
+.cs .guide button,
+.cs .guide summary {
+  min-height: 44px;
+}
+.guide-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.guide-label span {
+  display: grid;
+  place-items: center;
+  background: #edf3ff;
+  color: var(--blue);
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+}
+.composer {
+  border: 1.5px solid #c5d4ef;
+  border-radius: 17px;
+  overflow: hidden;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.composer:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px #edf3ff;
+}
+.cs .composer textarea {
+  display: block;
+  padding: 18px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 100px;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+.composer-end,
+.offer-head,
+.guide-detail > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.composer-end {
+  padding: 6px 12px 12px 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.examples,
+.reply,
+.guide-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.examples > span {
+  color: var(--muted);
+  margin-right: 5px;
+  font-size: 13px;
+}
+.cs .examples .chip {
+  color: var(--blue-d);
+  font-weight: 600;
+  background: #f5f8ff;
+  border: 1px solid #e1ebff;
+}
+.cs .examples .chip:hover {
+  border-color: var(--blue);
+}
+.guide-detail {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.guide-detail summary {
+  padding: 14px 0 6px;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.guide-detail > div {
+  padding-top: 10px;
+}
+.guide-detail b {
+  white-space: nowrap;
+}
+.conversation {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.said {
+  justify-self: end;
+  max-width: 90%;
+  padding: 10px 16px;
+  border-radius: 16px 16px 4px 16px;
+  color: #193e97;
+  background: #edf3ff;
+  white-space: pre-line;
+}
+.guide-options {
+  display: grid;
+  gap: 10px;
+}
+.guide-options button {
+  text-align: left;
+  background: white;
+  border-radius: 14px;
+  border: 1px solid #d5e0f5;
+  padding: 15px 18px;
+  color: var(--ink);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.guide-options span {
+  color: var(--blue);
+}
+.guide-options .unsure {
+  color: var(--muted);
+  border-style: dashed;
+}
+.guide-options button:hover,
+.guide-options button:focus-visible {
+  background: #f5f8ff;
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.cs .reply input {
+  flex: 1;
+  min-width: 0;
+}
+.guide .link {
+  align-self: flex-start;
+}
+.guide-kicker,
+.offer-total span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.offer-total {
+  text-align: right;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.offer-total strong {
+  color: var(--blue);
+  font-size: clamp(23px, 3vw, 30px);
+  letter-spacing: -0.035em;
+}
+.guide-meta {
+  color: #187353;
+  font-weight: 600;
+  font-size: 14px;
+}
+.capabilities {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.capabilities li {
+  display: flex;
+  gap: 10px;
+}
+.capabilities li::before {
+  content: '✓';
+  font-weight: 700;
+  color: #16825d;
+}
+.limits,
+.notice,
+.alternative {
+  padding: 16px 18px;
+  background: #f5f8ff;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 14px;
+  display: grid;
+  gap: 6px;
+}
+.notice {
+  background: #fff6e3;
+  color: #77540f;
+}
+.alternative {
+  background: #eefff6;
+}
+.guide-actions {
+  gap: 8px 18px;
+}
+@media (max-width: 639px) {
+  .guide-steps {
+    font-size: 11px;
+  }
+  .guide-steps li {
+    gap: 4px;
+  }
+  .guide-steps li + li::before {
+    width: 10px;
+    margin: 0 1px 0 5px;
+  }
+  .guide-steps span {
+    height: 19px;
+    width: 19px;
+    font-size: 10px;
+  }
+  .offer-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .offer-total {
+    text-align: left;
+  }
+  .guide-actions {
+    justify-content: center;
+  }
+  .guide-actions .btn,
+  .examples > span {
+    width: 100%;
+  }
+  .cs .guide {
+    gap: 13px;
+  }
+  .cs .examples .chip {
+    padding: 8px 10px;
+  }
+  .cs .reply .btn {
+    padding-inline: 14px;
+  }
+}

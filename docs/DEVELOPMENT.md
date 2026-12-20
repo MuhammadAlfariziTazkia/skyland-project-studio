@@ -31,7 +31,7 @@ Optional Turnstile sebaiknya tidak diaktifkan pada fixture lokal.
 | `npm run check` | Astro/TS diagnostics | Tidak menjamin rekomendasi AI tepat |
 | `npm run build` | Prerender + bundle fungsi Vercel | Tidak mengirim request AI/email atau deploy |
 | `npm run preview` | Command Astro preview yang tercantum di package | Jangan anggap emulator Vercel API; dukungan adapter perlu dicek |
-| `node scripts/e2e-consult.mjs <base> <en\|id> <width>` | Walkthrough sampai order + screenshots | Memerlukan fixture dan promo khusus; lihat bawah |
+| `node scripts/e2e-consult.mjs <base> <en\|id\|ja> <width>` | Walkthrough sampai order + screenshots | Memerlukan server fixture lokal |
 | `node scripts/shots.mjs <base> <paths...>` | Responsive screenshot/overflow | Exit nonzero saat horizontal overflow |
 
 Build menulis `dist/` serta `.vercel/output/`. CLI Vercel bukan dependency npm
@@ -40,37 +40,28 @@ sebenarnya atau emulator yang dikonfigurasi terpisah.
 
 ## Browser verification
 
-Script memakai playwright-core dan Chrome lokal di `/usr/bin/google-chrome`.
-Set `CHROME_PATH` bila executable berbeda. Tidak ada browser Playwright bundled
-atau download otomatis melalui package ini.
+Jalankan server lokal khusus. `SKYLAND_FIXTURES=1` hanya berlaku dalam mode
+development. Pada alur konsultasi mode ini mengabaikan kredensial OpenAI,
+SMTP dan Turnstile serta melewati pembatasan frekuensi untuk tes berulang.
+Gunakan Chrome lokal atau set `CHROME_PATH`.
 
-Untuk fixture E2E: kosongkan key AI/password SMTP dan Turnstile, lalu set env
-promo server `PROMO_CODES=KENALANCEO=20` agar lookup yang diharapkan script tersedia.
-Nilai ini adalah fixture publik dari script, bukan kode promo production yang
-harus dipertahankan.
-
-```bash
-node scripts/e2e-consult.mjs http://localhost:4321 en 1440
-node scripts/e2e-consult.mjs http://localhost:4321 id 375
-node scripts/shots.mjs http://localhost:4321 / /id/ /consult/ /id/konsultasi/
+```sh
+SKYLAND_FIXTURES=1 npm run dev -- --host 127.0.0.1 --port 4532
 ```
 
-E2E memilih kesiapan konten, fitur/suggestion, menjawab pertanyaan, revisi,
-tema/desain, mockup, kode salah/kode valid, invalid contact form, lalu **POST
-order** dengan `client@example.com`. Jalankan terhadap instance fixture lokal.
-Jika local env sungguhan diperlukan untuk development, gunakan checkout/salinan
-terisolasi tanpa `.env*` untuk walkthrough otomatis.
+Di terminal lain, dengan pilot aktif, jalankan
 
-Script E2E memakai waitForSelector/click flow dan log screenshot, bukan suite
-assertion bisnis lengkap. Page error/console error dicatat tetapi tidak otomatis
-membuat exit gagal; overflow juga hanya dicatat oleh script E2E. Script shots
-memiliki exit flag overflow. Hasil yang lulus tidak membuktikan delivery SMTP
-atau AI semantik benar.
+```sh
+node scripts/e2e-consult.mjs http://127.0.0.1:4532 id 375
+node scripts/e2e-consult.mjs http://127.0.0.1:4532 en 1440
+node scripts/e2e-consult.mjs http://127.0.0.1:4532 ja 390
+node scripts/check-advisor.mjs http://127.0.0.1:4532
+```
 
-Pengaturan shots: `WIDTHS` default `375,768,1440`, `OUT` default `.shots`,
-`NO_SHOTS=1` hanya cek overflow, `VIEWPORT_ONLY=1` capture viewport. Bila browser
-menjalankan redirect bahasa, pakai `skyland-lang`/locale yang sesuai untuk
-memastikan halaman EN yang ingin diperiksa benar-benar EN.
+E2E mengirim order simulasi setelah memeriksa penanda fixture dan menguji
+total server serta persetujuan saat reload. Skrip kedua memeriksa pasar,
+pilihan kuota dan skenario AI gagal (502 sengaja disimulasikan). Screenshot
+ada di `.shots/`. Ini tidak menguji respons model atau email sungguhan.
 
 ## Recipe perubahan
 

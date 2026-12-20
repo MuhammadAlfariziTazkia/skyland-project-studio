@@ -9,6 +9,13 @@ Dokumen ini adalah baseline untuk agent berikutnya. Temuan di bawah tidak
 otomatis menjadi backlog yang disetujui pemilik dan belum diperbaiki dalam
 tugas penyusunan dokumentasi ini.
 
+## Pembaruan 20 Desember 2026 — konsultasi terpandu dan pilot ID
+
+Alur baru menyajikan penawaran sebelum preview dan kontak. Tiga paket
+terbatas ID memakai aturan [pilot](DOMAIN_PRICING.md). Penawaran reguler
+dan daftar harga konsep tetap tersedia. Lihat [handoff dan verifikasi](handoffs/2026-12-20-konsultasi.md).
+Batas biaya per jam masih perlu diuji terhadap durasi proyek nyata.
+
 ## Pembaruan 23 November 2026 — katalog konsultasi: pekerjaan, bukan hasil
 
 Item konsultasi AI ditulis ulang agar menyebut pekerjaan/kemampuan konkret dan

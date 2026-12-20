@@ -1,5 +1,33 @@
 # Domain, katalog, dan mesin harga
 
+## Pilot konsultasi Indonesia
+
+Tiga penawaran terbatas di `data/pricing.json → pilot` mendahului formula
+katalog reguler bila `plan.starter` valid. Acuan berasal dari
+[riset dan simulasi V5](riset-penawaran-id/README.md). Angka ini hipotesis
+untuk pengujian, terutama booking yang memakai harga iklan sebagai proksi.
+
+| Cakupan | Pembanding | Jam | Harga |
+| --- | ---: | ---: | ---: |
+| Profil satu halaman | Rp350.000 | 7 | Rp320.000 |
+| Katalog hingga 10 item dan WhatsApp | Rp500.000 | 10 | Rp450.000 |
+| Hingga 10 pilihan dan persetujuan satu admin | Rp1.200.000 | 23 | Rp1.080.000 |
+
+`starterPrice` membulatkan 90% pembanding ke atas per Rp10.000. Tahan paket
+jika harga di bawah jam × Rp35.000 × 1,20. Biaya dan cadangan ini asumsi.
+Catat jam aktual termasuk komunikasi, dua revisi dan dukungan 30 hari sebelum
+menyimpulkan margin. Durasi minimum dibulatkan ke atas dari jam dibagi enam,
+maksimum ditambah dua hari kerja. Tidak ada diskon atau minimum katalog
+tambahan. Satu bahasa, materi siap, templat, jadwal normal. Harga sekali bayar
+di luar domain, hosting dan layanan pihak ketiga.
+
+`starterPlan` membangun lingkup baku. Server membangun ulang sebelum order,
+memeriksa versi, pasar, jumlah item, pilihan dan isi rencana. Naikkan versi
+jika lingkup berubah. Set `PUBLIC_ID_PILOT=0` dan build ulang untuk mematikan
+paket. JP, GLOBAL, reservasi otomatis dan checkout tetap memakai katalog
+reguler. Integrasi, risiko dan lingkup belum jelas dapat menghasilkan rentang
+atau permintaan pembahasan. Aturan di bawah berlaku untuk katalog reguler.
+
 ## Sumber dan tipe
 
 `data/pricing.json` memuat katalog numerik; `src/i18n/catalog.ts` memuat nama dan

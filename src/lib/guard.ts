@@ -18,6 +18,8 @@ export function clientIp(request: Request): string {
 }
 
 export function rateLimit(key: string, limit: number) {
+  // Only the explicit offline dev server can run the full multi-market suite in a single window.
+  if (import.meta.env.DEV && process.env.SKYLAND_FIXTURES === '1' && /^(ai|order):/.test(key)) return;
   const now = Date.now();
   const b = buckets.get(key);
   if (!b || b.reset < now) {

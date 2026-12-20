@@ -1,71 +1,78 @@
-// End-to-end walk through the AI consultant. Usage: node scripts/e2e-consult.mjs http://localhost:4321 [en|id] [width]
+// Local-only. SKYLAND_FIXTURES=1 npm run dev -- --host 127.0.0.1 --port 4532
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
 
-const [base = 'http://localhost:4321', locale = 'en', width = '1440'] = process.argv.slice(2);
+const [base = 'http://127.0.0.1:4532', locale = 'id', width = '375'] = process.argv.slice(2);
+assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
+const route = { en: '/consult/', id: '/id/konsultasi/', ja: '/ja/sodan/' }[locale];
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROME_PATH ||
+    (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome'),
+});
 const out = '.shots';
 mkdirSync(out, { recursive: true });
-const path = locale === 'id' ? '/id/konsultasi/' : '/consult/';
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
-const page = await browser.newPage({ viewport: { width: Number(width), height: 900 } });
-page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
-page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()));
-const shot = async (name) => {
-  const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-  await page.screenshot({ path: `${out}/consult-${locale}-${width}-${name}.png`, fullPage: true });
-  console.log(`${sw <= cw ? 'OK' : 'OVERFLOW'} ${name} scrollWidth=${sw} clientWidth=${cw}`);
-};
-
-await page.goto(base + path, { waitUntil: 'networkidle' });
-await page.evaluate(() => localStorage.clear());
-await page.reload({ waitUntil: 'networkidle' });
-await page.fill('#cs-desc', 'I run a coffee shop in Bandung for students. I want a modern website with menu, story, location and online ordering for pickup.');
-await page.click('.cs .quick .q-row:nth-of-type(2) button:nth-child(3)'); // content: not yet
-await shot('1-describe');
-await page.click('.cs button[type=submit]');
-await page.waitForSelector('.cs .pages');
-const live = () => page.textContent('.cs .live b');
-console.log('LIVE', await live());
-await page.click('.cs .feats .feat:not(.on)'); // switch a suggestion on
-await page.click('.cs .ask .chip:nth-child(2)'); // answer a quick question
-console.log('LIVE after toggle + answer', await live());
-await shot('2-plan');
-await page.fill('.cs .revise textarea', 'Add table reservation');
-await page.click('.cs .revise button');
-await page.waitForSelector('.cs .revise .fine');
-await page.click('.cs-actions .btn-primary');
-await page.waitForSelector('.cs .themes');
-await page.click('.cs .theme:nth-child(2)');
-await page.click('.cs .level:nth-child(3)'); // one-of-a-kind design
-console.log('LIVE after design', await live());
-await shot('3-theme');
-await page.click('.cs-actions .btn-primary');
-await page.waitForSelector('.cs .price-card');
-await page.waitForTimeout(1200);
-await shot('4-result');
-console.log('TOTAL', await page.textContent('.cs .total'));
-
-// Promo code: a wrong one must be rejected, the real one must cut the price further.
-await page.click('.cs .promo-ask');
-await page.fill('.cs .promo input', 'NOPE123');
-await page.click('.cs .promo button[type=submit]');
-await page.waitForSelector('.cs .promo-bad');
-console.log('BAD CODE rejected');
-await page.fill('.cs .promo input', 'kenalanceo');
-await page.click('.cs .promo button[type=submit]');
-await page.waitForSelector('.cs .promo.applied');
-console.log('TOTAL with promo', await page.textContent('.cs .total'), '|', await page.textContent('.cs .saved'));
-await shot('4b-promo');
-await page.click('.cs .price-card .btn-primary');
-await page.waitForSelector('.cs .order');
-await page.click('.cs .order button[type=submit]'); // should show validation
-await shot('5-order-invalid');
-await page.fill('.cs .order input[autocomplete=name]', 'Test Client');
-await page.fill('.cs .order input[type=email]', 'client@example.com');
-await page.fill('.cs .order input[type=tel]', '+62 812 3456 7890');
-await page.check('.cs .order .check-row input');
-await page.click('.cs .order button[type=submit]');
-await page.waitForSelector('.cs .done-step');
-await shot('6-done');
-console.log('QUOTE', await page.textContent('.cs .done-step .ref b'));
-await browser.close();
+const errors = [];
+try {
+  const page = await browser.newPage({ locale, timezoneId: 'Asia/Jakarta', viewport: { width: Number(width), height: 870 } });
+  page.setDefaultTimeout(12000);
+  await page.addInitScript((loc) => window.top === window && localStorage.setItem('skyland-lang', loc), locale);
+  page.on('pageerror', (e) => errors.push(e.message));
+  const shot = async (name) => {
+    await page.screenshot({ path: out + '/consult-' + locale + '-' + width + '-' + name + '.png' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' overflow');
+  };
+  await page.goto(base + route, { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('html').getAttribute('lang'), locale);
+  await shot('start');
+  const begin = async (text) => {
+    assert.equal(await page.locator('main.consult').getAttribute('data-fixture'), '1');
+    await page.fill('#cs-desc', text);
+    const response = page.waitForResponse((r) => r.url() === base + '/api/plan');
+    await page.click('.composer button');
+    const result = await response;
+    assert.equal(result.headers()['x-skyland-fixture'], '1', 'Refusing to continue without local fixture');
+  };
+  const answer = async (i) => page.locator('.guide-options button').nth(i).click();
+  await begin({ en: 'Travel website', id: 'Website travel', ja: '旅行サイト' }[locale]);
+  await page.waitForSelector('.guide-options');
+  await shot('travel');
+  await answer(2);
+  await answer(1);
+  const amount = async () => Number((await page.innerText('.offer-total strong')).replace(/\D/g, ''));
+  assert.equal(await amount(), 1080000);
+  await shot('offer');
+  await page.click('.guide-actions button:last-child');
+  await page.waitForSelector('.alternative');
+  await page.click('.alternative button');
+  assert.equal(await amount(), 450000);
+  await page.click('.guide-actions .btn-primary');
+  await page.waitForSelector('.price-card');
+  assert.equal(Number((await page.innerText('.price-card .total')).replace(/\D/g, '')), 450000);
+  await shot('preview');
+  await page.click('.price-card .btn-primary');
+  assert.ok(await page.isDisabled('.order button[type=submit]'));
+  await page.check('.order .check-row input');
+  await page.click('.cs .order button[type=submit]');
+  await page.waitForSelector('[aria-invalid=true]');
+  await page.fill('.order input[autocomplete=name]', 'Test Client');
+  await page.fill('.order input[type=email]', 'client@example.com');
+  await page.fill('.order input[type=tel]', '+62 812 3456 7890');
+  await page.check('.order .check-row input');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('skyland-consult-v2')).contact.whatsapp.length > 0);
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(await page.isChecked('.order .check-row input'), false);
+  await page.check('.order .check-row input');
+  await page.setExtraHTTPHeaders({ 'X-Require-Fixture': '1' });
+  const response = page.waitForResponse((r) => r.url() === base + '/api/order');
+  await page.click('.order button[type=submit]');
+  const order = await (await response).json();
+  assert.equal(order.total, 450000, JSON.stringify(order));
+  await page.waitForSelector('.cs .done-step');
+  await shot('done');
+  assert.deepEqual(errors, []);
+  console.log(locale, width, order.status, order.total, 'OK');
+} finally {
+  await browser.close();
+}

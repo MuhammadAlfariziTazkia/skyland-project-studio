@@ -90,3 +90,5 @@ html[lang='ja'] h3 { letter-spacing: 0; }
 html[lang='ja'] .eyebrow { letter-spacing: .04em; text-transform: none; }
 html[lang='ja'] .lead { line-height: 1.75; }
 html[lang='ja'] { line-break: strict; }
+
+[data-market-promo][hidden] { display: none !important; }

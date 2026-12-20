@@ -1,0 +1,147 @@
+import type { Locale } from '../lib/schemas';
+
+const copy = {
+  heading: ['Mau bikin website seperti apa?', 'What website do you have in mind?', 'どんなサイトを作りたいですか？'],
+  lead: [
+    'Cukup satu kalimat untuk mulai. Cek biaya gratis, tanpa nomor HP atau kewajiban memesan.',
+    'Start with one sentence. Check the cost for free, without a phone number or commitment.',
+    'まずは一言で大丈夫です。電話番号も注文も不要で、無料で料金を確認できます。',
+  ],
+  label: ['Ceritakan ide Anda', 'Tell us your idea', 'ご希望をお聞かせください'],
+  placeholder: [
+    'Misalnya, saya punya usaha travel dan mau menerima booking…',
+    'For example, I run a travel agency and want to take bookings…',
+    '例：旅行会社のサイトで予約を受け付けたい…',
+  ],
+  go: ['Cek biaya', 'Check cost', '料金を確認'],
+  examples: ['Coba contoh', 'Try an example', '入力例'],
+  sample1: ['Website travel', 'Travel website', '旅行サイト'],
+  sample2: ['Toko kue', 'Bakery shop', 'ケーキ店'],
+  sample3: ['Profil usaha', 'Business profile', '会社案内'],
+  chat: ['Konsultasi', 'Consultation', 'ご相談'],
+  offer: ['Penawaran', 'Quote', 'お見積もり'],
+  preview: ['Lihat preview', 'See preview', 'プレビューを見る'],
+  change: ['Ubah kebutuhan', 'Edit request', '希望を変更'],
+  changeAnswer: ['Kembali', 'Back', '戻る'],
+  edit: ['Atur detail sendiri', 'Fine-tune the details', '詳細をカスタマイズ'],
+  less: ['Buat lebih hemat', 'Find a cheaper option', '費用を抑える'],
+  instead: ['Pilih versi ini', 'Choose this version', 'この内容を選択'],
+  saved: ['Lebih hemat', 'You save', '節約額'],
+  ready: [
+    'Teks dan foto disediakan oleh Anda. Satu bahasa, satu halaman dengan desain templat dan jadwal normal.',
+    'You supply the text and photos. One language, one template-based page and standard delivery.',
+    '原稿・写真はお客様がご用意ください。1言語、テンプレート1ページ、通常納期です。',
+  ],
+  outside: [
+    'Domain, hosting, dan layanan pihak ketiga dibayar terpisah.',
+    'Domain, hosting and third-party services are paid separately.',
+    'ドメイン、サーバー、外部サービスの料金は別途必要です。',
+  ],
+  profile: ['Profil usaha', 'Business profile', '会社案内'],
+  wa: ['Katalog dan WhatsApp', 'Catalog with WhatsApp', 'カタログとWhatsApp'],
+  manual: ['Pemesanan dengan persetujuan admin', 'Bookings with manual approval', '管理者が承認する予約'],
+  auto: ['Reservasi otomatis', 'Instant reservations', '自動予約'],
+  checkout: ['Toko dengan pembayaran online', 'Online store with checkout', 'オンライン決済付きショップ'],
+  show: [
+    'Pengunjung melihat profil, layanan, dan kontak usaha Anda.',
+    'Visitors can see your business, services and contact details.',
+    '事業内容、サービス、連絡先を掲載します。',
+  ],
+  contact: ['Pengunjung dapat menghubungi Anda lewat WhatsApp.', 'Visitors can contact you on WhatsApp.', 'WhatsAppからお問い合わせできます。'],
+  list: [
+    'Pengunjung melihat hingga 10 pilihan beserta foto dan harga.',
+    'Visitors can browse up to 10 items with photos and prices.',
+    '写真・価格付きで最大10件を掲載します。',
+  ],
+  message: [
+    'Nama pilihan masuk ke pesan WhatsApp. Anda mengecek ketersediaan sendiri.',
+    'WhatsApp opens with the selected item. You check availability yourself.',
+    '選んだ項目をWhatsAppで送信し、空き状況は手動で確認します。',
+  ],
+  request: [
+    'Pengunjung mengirim tanggal, jumlah peserta, dan kontak lalu menerima nomor permintaan.',
+    'Visitors send a date, group size and contact details and get a request number.',
+    '日付・人数・連絡先を送信すると受付番号が表示されます。',
+  ],
+  inbox: [
+    'Satu admin melihat daftar pesanan dan menerima atau menolaknya.',
+    'One administrator can view, accept and decline requests.',
+    '管理者1名が予約一覧から承認・却下できます。',
+  ],
+  static: [
+    'Tanpa panel admin, penyimpanan pesanan, atau pembayaran online.',
+    'No admin panel, saved orders or online payments.',
+    '管理画面、注文の保存、オンライン決済は含みません。',
+  ],
+  manualLimit: [
+    'Anda menghubungi pelanggan sendiri. Tanpa penguncian kuota, pembayaran online, atau sinkronisasi.',
+    'You contact customers yourself. No capacity locking, online payment or calendar sync.',
+    'お客様への連絡は手動です。自動の枠確保、オンライン決済、外部同期は含みません。',
+  ],
+  slots: [
+    'Pelanggan memilih jadwal yang tersedia. Sistem mencegah jadwal bentrok.',
+    'Customers choose an available slot. The system prevents double bookings.',
+    '空き枠を選択し、重複予約を防ぎます。',
+  ],
+  pay: ['Pelanggan membayar di website.', 'Customers pay on the site.', 'サイト上で支払えます。'],
+  later: ['Pembayaran diurus di luar website.', 'Payment is handled off the website.', '代金はサイト外でお支払いいただきます。'],
+  manage: ['Anda mengatur jadwal dan memeriksa pemesanan.', 'You manage availability and reservations.', '予約枠と申込状況を管理できます。'],
+  cart: [
+    'Pengunjung memilih produk, memasukkannya ke keranjang dan membayar online.',
+    'Visitors browse products, add to cart and pay online.',
+    '商品を選び、カートに入れて決済できます。',
+  ],
+  purpose: ['Apa yang ingin pengunjung lakukan?', 'What should visitors be able to do?', '訪問者は何ができればよいですか？'],
+  travel: [
+    'Setelah melihat paket perjalanan, apa yang bisa pelanggan lakukan?',
+    'After viewing a trip, what should customers be able to do?',
+    '旅行プランを見た後、どう申し込めるとよいですか？',
+  ],
+  booking: ['Bagaimana pelanggan mendapat kepastian pesanan?', 'How should a booking be confirmed?', '予約はどのように確定しますか？'],
+  shop: ['Bagaimana pelanggan ingin Anda layani?', 'How should customers order?', 'どのように注文を受けますか？'],
+  payment: ['Kapan pelanggan membayar?', 'When should customers pay?', 'お支払いはいつですか？'],
+  external: [
+    'Apakah ketersediaan harus terhubung ke sistem lain?',
+    'Does availability need to sync with another system?',
+    '空き状況を外部システムと同期しますか？',
+  ],
+  infoOnly: ['Lihat informasi usaha', 'Read about my business', '事業内容を見る'],
+  chooseWa: ['Pilih lalu chat WhatsApp', 'Choose and chat on WhatsApp', '選んでWhatsAppで相談'],
+  chooseManual: ['Kirim pesanan untuk saya cek', 'Send me a request to review', '申込後に自分で確認'],
+  chooseAuto: ['Langsung dapat tempat', 'Reserve a spot instantly', 'その場で予約確定'],
+  chooseBook: ['Buat pemesanan', 'Make a booking', '予約する'],
+  choosePay: ['Bayar di website', 'Pay online', 'オンライン決済'],
+  chooseLater: ['Bayar nanti di luar website', 'Pay later, off the site', '後で別途支払う'],
+  own: ['Tidak, saya mengatur kuota sendiri', 'No, I manage availability myself', 'いいえ、自分で管理します'],
+  sync: ['Ya, perlu terhubung', 'Yes, connect to other providers', 'はい、連携が必要です'],
+  notSure: ['Belum tahu, bantu pilihkan', 'Not sure, suggest one', 'まだ未定・おまかせ'],
+  reply: ['Atau tulis jawaban sendiri…', 'Or type your answer…', 'または自由に入力…'],
+  send: ['Kirim', 'Send', '送信'],
+  suggested: [
+    'Ini saran awal. Periksa cakupannya sebelum melanjutkan.',
+    'This is a suggestion. Check what is included before continuing.',
+    'こちらはご提案です。内容をご確認のうえお進みください。',
+  ],
+  fallback: [
+    'AI sedang tidak tersedia. Pilih kebutuhan dasar atau coba lagi untuk kebutuhan khusus.',
+    'AI is unavailable. Choose a basic option or retry for custom work.',
+    'AIが利用できません。基本項目を選ぶか、再度お試しください。',
+  ],
+  stale: [
+    'Penawaran perlu diperbarui. Periksa kembali kebutuhan Anda.',
+    'Please refresh your quote by reviewing your request.',
+    'ご希望を再確認して見積もりを更新してください。',
+  ],
+  standard: ['Paket sederhana', 'Starter package', 'シンプルプラン'],
+  needsReview: [
+    'Rincian pekerjaan ini perlu diperiksa sebelum harga bisa ditetapkan.',
+    'We need to check the scope before we can give a fixed price.',
+    '確定料金のご案内には作業範囲の確認が必要です。',
+  ],
+  integration: ['Ketersediaan dari penyedia lain', 'Availability from another provider', '外部サービスの空き状況'],
+} as const;
+
+export function advisor(locale: Locale) {
+  const index = { id: 0, en: 1, ja: 2 }[locale];
+  return Object.fromEntries(Object.entries(copy).map(([key, values]) => [key, values[index]])) as Record<keyof typeof copy, string>;
+}

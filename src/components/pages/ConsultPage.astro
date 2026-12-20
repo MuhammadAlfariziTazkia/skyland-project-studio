@@ -1,4 +1,5 @@
 ---
+import { advisor } from '../../i18n/advisor';
 import Base from '../../layouts/Base.astro';
 import Header from '../landing/Header.astro';
 import Footer from '../landing/Footer.astro';
@@ -13,23 +14,8 @@ interface Props { locale: Locale }
 const { locale } = Astro.props;
 const t = getDict(locale);
 const site = (Astro.site?.toString() ?? '').replace(/\/$/, '');
-const copy = {
-  en: {
-    eyebrow: '✦ FREE AI CONSULTATION',
-    h1: 'Get your website plan and fixed price in minutes',
-    lead: 'Describe what you need. Our AI consultant maps it to pages and features from our public price list, shows you a homepage mockup and calculates a fixed price. No sign-up, no commitment.',
-  },
-  id: {
-    eyebrow: '✦ KONSULTASI AI GRATIS',
-    h1: 'Dapatkan rencana website dan harga pasti dalam hitungan menit',
-    lead: 'Ceritakan kebutuhan Anda. Konsultan AI kami mencocokkannya dengan halaman dan fitur dari daftar harga kami, menampilkan mockup homepage, dan menghitung harga pasti. Tanpa daftar, tanpa komitmen.',
-  },
-  ja: {
-    eyebrow: '✦ 無料 AI 相談',
-    h1: '構成案と確定料金が、数分でわかります',
-    lead: '必要なことを書いてください。AI コンサルタントが公開中の料金表にあるページと機能に当てはめ、トップページのモックアップを見せ、確定料金を計算します。登録も、義務もありません。',
-  },
-}[locale];
+const copy = advisor(locale);
+const fixture = import.meta.env.DEV && process.env.SKYLAND_FIXTURES === '1';
 const jsonLd = [
   organizationLd(site, locale),
   breadcrumbLd([
@@ -40,14 +26,13 @@ const jsonLd = [
 ---
 <Base locale={locale} title={t.meta.consultTitle} description={t.meta.consultDescription} ogAlt={t.meta.ogAlt} jsonLd={jsonLd}>
   <Header locale={locale} />
-  <main class="consult">
+  <main class="consult" data-fixture={fixture ? '1' : undefined}>
     <div class="container inner">
       <header class="intro">
-        <span class="eyebrow">{copy.eyebrow}</span>
-        <h1>{copy.h1}</h1>
+        <h1>{copy.heading}</h1>
         <p class="lead">{copy.lead}</p>
       </header>
-      <Consultant client:load locale={locale} whatsapp={SITE.whatsapp} privacyHref={ROUTES.privacy[locale]} turnstileSiteKey={SITE.turnstileSiteKey} />
+      <Consultant client:load locale={locale} whatsapp={SITE.whatsapp} privacyHref={ROUTES.privacy[locale]} turnstileSiteKey={fixture ? '' : SITE.turnstileSiteKey} />
     </div>
   </main>
   <Footer locale={locale} />
@@ -56,7 +41,7 @@ const jsonLd = [
 <style>
   .consult { background: linear-gradient(180deg, #fff 0%, #f1f6ff 420px, #f5f8fd 100%); }
   .inner { padding-top: 32px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 28px; max-width: 1120px; }
-  @media (min-width: 768px) { .inner { padding-top: 56px; gap: 36px; } }
-  .intro { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+  @media (min-width: 768px) { .inner { padding-top: 48px; gap: 28px; } }
+  .intro { display: flex; flex-direction: column; gap: 12px; max-width: 760px; margin: 0 auto; text-align: center; align-items: center; }
   h1 { font-size: clamp(28px, 4.2vw, 46px); line-height: 1.08; letter-spacing: -0.035em; font-weight: 800; text-wrap: balance; }
 </style>

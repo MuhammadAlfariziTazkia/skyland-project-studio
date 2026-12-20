@@ -432,6 +432,18 @@ dihapus adalah baris "Harga normal" ketika tidak ada diskon, karena baris itu
 menduplikasi total persis dan menghapusnya tidak mengubah apa pun yang dijumlah.
 
 
+## D-29 — Penawaran sebelum preview dan paket terbatas di Indonesia
+
+Pelanggan cukup menyampaikan tujuan. AI mengklasifikasi, aturan lokal memilih
+pertanyaan yang mengubah pekerjaan, dan pelanggan melihat penawaran sebelum
+memberi kontak. Batas tiga pertanyaan menghindari sesi panjang. Kebutuhan
+yang belum terpetakan tidak mendapat kepastian harga secara otomatis.
+
+Pilot ID memakai pembanding pasar dengan batas biaya tersendiri, pengecualian
+terbatas terhadap D-12. Harga rendah hanya untuk lingkup baku berversi yang
+divalidasi ulang di server. Perubahan kebutuhan membatalkan preview dan
+persetujuan lama. Lihat [aturan dan sakelar pilot](DOMAIN_PRICING.md).
+
 ## Menambahkan keputusan baru
 
 Gunakan ID berikutnya dengan: tanggal, status (usulan/diterapkan/diganti),

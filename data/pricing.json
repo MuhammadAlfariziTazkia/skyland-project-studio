@@ -7,6 +7,19 @@
     "calibration": "Lihat docs/PRICING_RESEARCH_01_MARKET.md (scope v1 + fee tiga pasar) dan docs/PRICING_RESEARCH_05_COMMERCIAL.md (kebijakan komersial).",
     "note": "LLM tidak pernah melihat atau membuat harga. Ia hanya memilih id yang dihitung src/lib/pricing.ts."
   },
+  "pilot": {
+    "enabled": true,
+    "version": 1,
+    "cost_per_hour": 35000,
+    "reserve_percent": 20,
+    "target_percent": 90,
+    "round_to": 10000,
+    "packages": {
+      "profile": { "benchmark": 350000, "est_hours": 7, "max_items": 0, "includes": ["whatsapp_button"] },
+      "wa": { "benchmark": 500000, "est_hours": 10, "max_items": 10, "includes": ["whatsapp_button", "product_catalog"] },
+      "manual": { "benchmark": 1200000, "est_hours": 23, "max_items": 10, "includes": ["whatsapp_button", "product_catalog", "contact_form", "cms_admin"] }
+    }
+  },
   "pricing_basis": {
     "formula": "Harga paket = est_hours x hourly_rate[region] dibulatkan ke regions[].round_to, sehingga paket yang pas tidak memunculkan baris pembulatan. Harga fitur dan halaman tambahan dibulatkan ke regions[].catalog_round yang lebih halus. Keduanya diuji sebagai invariant di tests/pricing.test.ts.",
     "hourly_rate": {

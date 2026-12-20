@@ -15,20 +15,21 @@ Tidak ada kewajiban Origin, pemeriksaan Content-Type, atau auth token.
 
 | Endpoint | Request inti | Response sukses | Guard khusus |
 | --- | --- | --- | --- |
+| `/api/plan` consult | mode=consult, locale, description, reference?, answers? | `{needs,plan,fallback?}` | ai rate bucket, honeypot, optional Turnstile |
 | `/api/plan` create | mode=create, locale, description, reference? | `{plan}` | ai rate bucket, honeypot, optional Turnstile |
 | `/api/plan` revise | mode=revise, locale, description, plan, instruction | `{plan,note}` | ai rate bucket, honeypot |
 | `/api/mockup` | locale, plan, theme, description | `{mockup}` | ai rate bucket |
 | `/api/promo` | code | `{ok:true,code,percent}` atau `{ok:false}` | promo rate bucket |
-| `/api/order` | locale, choices, description, revision?, plan, theme, mockup, contact | `{ok:true,quoteId,total,currency,status}` | order rate bucket, honeypot |
+| `/api/order` | locale, choices, description, revision?, answers?, reviewed?, plan, theme, mockup, contact | `{ok:true,quoteId,total,currency,status}` | order rate bucket, honeypot |
 
 Field honeypot bernama `website`; harus kosong. `turnstileToken` tersedia pada
-request plan tetapi verifikasi hanya dijalankan saat create.
+request plan tetapi verifikasi hanya dijalankan saat consult dan create.
 
 Contoh request pertama:
 
 ```json
 {
-  "mode": "create",
+  "mode": "consult",
   "locale": "id",
   "description": "Saya punya kedai kopi. Pelanggan perlu melihat menu dan lokasi lalu pesan melalui WhatsApp.",
   "reference": "",
@@ -54,12 +55,28 @@ parse → lookup promo → quote → HMAC ID → render HTML → email → respo
 Region tidak wajib sama dengan locale. Plan/theme/mockup tidak dibandingkan
 dengan sesi AI sebelumnya karena tidak ada sesi persisten.
 
+## Konsultasi terpandu
+
+`answers` memuat maksimal tiga pasangan `{prompt,answer}` (240 dan 300 karakter).
+Pilihan terstruktur mengubah kebutuhan lokal. Jawaban bebas diproses ulang
+bersama konteks sebelumnya. AI mengisi `needs` untuk maksud, pembayaran,
+jumlah item, materi, tenggat, desain, tema dan kebutuhan tambahan. Untuk
+kebutuhan sederhana `plan` bernilai null. Pemetaan ke rencana dan penawaran
+dilakukan oleh `advisor.ts`, `starter.ts` dan `pricing.ts`. Gangguan koneksi
+atau AI dapat memicu pilihan dasar lokal. Kebutuhan di luar aturan tanpa
+rencana memadai diarahkan ke pembahasan.
+
+Saat order, `reviewed` opsional berisi total, mata uang dan status yang dilihat.
+Ketidaksesuaian dengan hitungan server atau paket pilot yang tidak valid
+menghasilkan HTTP 409 `quote_changed` sebelum email. Order lama tetap dapat
+diproses tanpa `reviewed`. Persetujuan wajib bernilai true.
+
 ## Validation dan compatibility
 
 | Input | Batas/perilaku |
 | --- | --- |
-| locale / region / theme | en atau id / ID atau GLOBAL / minimal,elegant,futuristic,vibrant |
-| description create | trim, minimal 20, maksimal 1.500; reject jika tidak sesuai |
+| locale / region / theme | en, id, ja / ID, JP, GLOBAL / minimal,elegant,futuristic,vibrant |
+| description consult/create | trim, minimal 1, maksimal 1.500; reject jika tidak sesuai |
 | instruction revisi | trim, minimal 3, maksimal 800; reject |
 | reference | trim dan clip 200; tidak di-fetch sebagai website |
 | halaman | minimal 1; setelah parse dipotong ke 24 |
@@ -90,7 +107,7 @@ Bucket memory menggunakan window **satu jam**, dihitung per key/IP instance:
 
 | Key | Limit | Dipakai |
 | --- | ---: | --- |
-| ai:IP | 12 | plan create/revise dan mockup |
+| ai:IP | 12 | plan consult/create/revise dan mockup |
 | order:IP | 5 | order |
 | promo:IP | 20 | lookup promo |
 
