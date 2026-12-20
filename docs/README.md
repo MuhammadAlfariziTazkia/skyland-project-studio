@@ -22,7 +22,7 @@ yang akan diubah. Tidak perlu memasukkan seluruh dokumentasi ke setiap prompt.
 | [DOMAIN_PRICING.md](DOMAIN_PRICING.md) | Arti Plan/Page/Feature/Quote, formula dan invariant harga |
 | [API_AI.md](API_AI.md) | Kontrak empat API, schema, AI generation/revision, error dan guard |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Setup, commands, recipe perubahan, standar UI, verifikasi |
-| [OPERATIONS.md](OPERATIONS.md) | Environment, deploy Vercel, order/email, troubleshooting |
+| [OPERATIONS.md](OPERATIONS.md) | Environment, deploy Cloudflare Workers, order/email, troubleshooting |
 | [DECISIONS.md](DECISIONS.md) | Keputusan yang terwujud di kode dan konsekuensinya |
 | [PROJECT_STATUS.md](PROJECT_STATUS.md) | Snapshot terverifikasi, gap nyata, hal yang belum diketahui |
 | [HANDOFF_TEMPLATE.md](HANDOFF_TEMPLATE.md) | Format menjaga konteks antar chat/provider |

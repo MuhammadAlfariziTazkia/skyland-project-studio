@@ -183,7 +183,8 @@ export interface ChatMessage {
 
 /**
  * "deep" (the plan) uses OPENAI_REASONING_EFFORT, default low. "light" (revision patch, mockup copy) is
- * near-mechanical, so gpt-5 models run it at minimal effort to save hidden reasoning tokens.
+ * near-mechanical, so gpt-5 models run it at their lowest effort to save hidden reasoning tokens:
+ * `minimal` on the original gpt-5 family, `none` on gpt-5.1 and later (which reject `minimal`).
  */
 type Effort = 'deep' | 'light';
 
@@ -191,9 +192,10 @@ type Effort = 'deep' | 'light';
 export async function chatJson(name: string, schema: object, messages: ChatMessage[], maxTokens: number, depth: Effort = 'deep', modelOverride = ''): Promise<unknown> {
   const key = env('OPENAI_API_KEY');
   if (!key) throw new HttpError(503, 'ai_unconfigured');
-  const model = modelOverride || env('OPENAI_MODEL') || 'gpt-5-mini';
+  const model = modelOverride || env('OPENAI_MODEL') || 'gpt-5.4-mini';
   const reasoning = /^(gpt-5|o\d)/.test(model);
-  const effort = !reasoning ? '' : depth === 'light' && /^gpt-5/.test(model) ? 'minimal' : env('OPENAI_REASONING_EFFORT') || 'low';
+  const lightest = /^gpt-5\./.test(model) ? 'none' : /^gpt-5/.test(model) ? 'minimal' : '';
+  const effort = !reasoning ? '' : depth === 'light' && lightest ? lightest : env('OPENAI_REASONING_EFFORT') || 'low';
   const body: Record<string, unknown> = {
     model,
     messages,

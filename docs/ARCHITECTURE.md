@@ -3,7 +3,7 @@
 ## Bentuk sistem
 
 Satu repository dan satu aplikasi Astro. Mayoritas halaman menjadi HTML statis
-yang di-cache CDN; endpoint API berjalan dinamis dengan adapter Vercel.
+yang di-cache CDN; endpoint API berjalan dinamis di Cloudflare Worker (`@astrojs/cloudflare`).
 `output: 'static'` tidak berarti seluruh aplikasi hanya file statis: empat
 route API menetapkan `prerender = false`. Build lokal memang melaporkan mode
 server untuk menghasilkan fungsi dan halaman prerender bersama-sama.
@@ -14,7 +14,7 @@ flowchart LR
   CDN --> UI[Konsultan Preact di browser]
   UI <--> Storage[localStorage]
   UI --> Calc[Engine harga dan renderer lokal]
-  UI --> API[API Astro di Vercel]
+  UI --> API[API Astro di Cloudflare Worker]
   API --> Guard[Guard dan schema Zod]
   Guard --> AI[OpenAI Structured Outputs]
   Guard --> Price[Engine harga server]
@@ -39,7 +39,7 @@ menggunakan rentang caret. Lockfile menentukan resolusi reproducible.
 | Web framework | Astro 5.18.2 | Routing, prerender, assets, API |
 | Island UI | Preact 10.29.8, integration 4.1.3 | State/hook konsultan |
 | Bahasa | TypeScript 5.9.3 | `astro/tsconfigs/strict`, JSX Preact |
-| Hosting adapter | `@astrojs/vercel` 8.2.11 | Fungsi Node dan static output, maxDuration 60s |
+| Hosting adapter | `@astrojs/cloudflare` 12.6 + Wrangler 4 | Worker (`nodejs_compat`) + static assets, `wrangler.jsonc` |
 | Sitemap | `@astrojs/sitemap` 3.7.4 | Sitemap + alternate bahasa |
 | Validation | Zod 3.25.76 | Input API, parsing output AI, migrasi Plan lama |
 | AI | Chat Completions via native fetch | Structured Outputs JSON Schema strict |
@@ -76,7 +76,7 @@ tests/pricing.test.ts        seluruh unit test saat audit
 *.dc.html                   artefak desain/referensi di root
 ```
 
-`dist/`, `.vercel/output/`, `.astro/`, `node_modules/`, dan `.shots/` bukan
+`dist/`, `.wrangler/`, `.astro/`, `node_modules/`, dan `.shots/` bukan
 source untuk diedit. `.env.example` adalah kontrak konfigurasi publik untuk developer;
 nilai rahasia tidak menjadi dokumentasi proyek.
 

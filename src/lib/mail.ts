@@ -1,6 +1,7 @@
 import { consultStrings } from '../i18n/consult';
 import { advisor } from '../i18n/advisor';
 import nodemailer from 'nodemailer';
+import tls from 'node:tls';
 import { env } from './env';
 import pricing from '../../data/pricing.json';
 import { SITE } from '../config/site';
@@ -18,11 +19,24 @@ const templateItemsText = (tpl: { id: string; items: string[] }) => {
 const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const nl2br = (s: string) => esc(s).replace(/\n/g, '<br>');
 
+const GMAIL_HOST = 'smtp.gmail.com';
 function transport() {
   const user = env('GMAIL_USER');
   const pass = env('GMAIL_APP_PASSWORD');
   if (!user || !pass) throw new Error('GMAIL_USER / GMAIL_APP_PASSWORD are not set');
-  return nodemailer.createTransport({ service: 'gmail', auth: { user, pass: pass.replace(/\s+/g, '') } });
+  return nodemailer.createTransport({
+    host: GMAIL_HOST,
+    port: 465,
+    secure: true,
+    auth: { user, pass: pass.replace(/\s+/g, '') },
+    // Nodemailer resolves the host to an IP before connecting, and the Cloudflare Workers runtime cannot
+    // open TLS to that bare IP. Handing it a socket opened by hostname works there and in Node alike.
+    getSocket(_opts, cb) {
+      const socket = tls.connect({ host: GMAIL_HOST, port: 465, servername: GMAIL_HOST });
+      socket.once('secureConnect', () => cb(null, { connection: socket, secured: true }));
+      socket.once('error', (err) => cb(err, false));
+    },
+  });
 }
 
 const box = (inner: string) =>

@@ -1,7 +1,7 @@
 import { env } from './env';
 // Cheap abuse protection for the AI endpoints (no database needed).
-// The in-memory limiter is best effort: serverless instances don't share memory. Pair it with an
-// OpenAI project spend limit and, ideally, a Vercel Firewall rate-limit rule on /api/*.
+// The in-memory limiter is best effort: Worker isolates don't share memory. Pair it with an
+// OpenAI project spend limit and, ideally, a Cloudflare WAF rate-limiting rule on /api/*.
 
 const MAX_BODY = 64 * 1024;
 const WINDOW_MS = 60 * 60 * 1000;
@@ -14,7 +14,8 @@ export class HttpError extends Error {
 }
 
 export function clientIp(request: Request): string {
-  return (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || request.headers.get('x-real-ip') || 'local';
+  // Cloudflare sets cf-connecting-ip to the real visitor; the others cover `astro dev` and other proxies.
+  return request.headers.get('cf-connecting-ip') || (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || request.headers.get('x-real-ip') || 'local';
 }
 
 export function rateLimit(key: string, limit: number) {

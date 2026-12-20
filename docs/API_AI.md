@@ -112,9 +112,9 @@ Bucket memory menggunakan window **satu jam**, dihitung per key/IP instance:
 | promo:IP | 20 | lookup promo |
 
 AI bucket memakai label key yang sama; jangan memperlakukannya sebagai kuota
-global yang reliable di Vercel. Fungsi/instance berbeda dapat memiliki map
-berbeda, cold start menghapus state. IP berasal dari x-forwarded-for pertama,
-lalu x-real-ip, lalu local; proxy/deployment harus menyediakan header tepercaya.
+global yang reliable di Cloudflare Workers. Isolate berbeda dapat memiliki map
+berbeda, cold start menghapus state. IP berasal dari cf-connecting-ip, lalu
+x-forwarded-for pertama, lalu x-real-ip, lalu local; proxy/deployment harus menyediakan header tepercaya.
 
 | HTTP | Sumber | Body |
 | --- | --- | --- |
@@ -144,10 +144,10 @@ Zod mengubah/menormalisasi hasil sebelum dikirim ke browser.
 | Use case | Schema | Completion budget | Effort kode saat ini |
 | --- | --- | ---: | --- |
 | Rencana baru | PLAN_JSON_SCHEMA | 6.000 | OPENAI_REASONING_EFFORT atau low |
-| Revisi | PATCH_JSON_SCHEMA | 2.000 | minimal untuk model dengan prefix gpt-5 |
+| Revisi | PATCH_JSON_SCHEMA | 2.000 | minimal untuk gpt-5 lama, none untuk gpt-5.1+ |
 | Mockup | MOCKUP_JSON_SCHEMA | 3.000 | minimal untuk model dengan prefix gpt-5 |
 
-Default OPENAI_MODEL adalah `gpt-5-mini`. Regex `^(gpt-5|o\d)` menentukan apakah
+Default OPENAI_MODEL adalah `gpt-5.4-mini` (`gpt-5-mini` sudah dipensiunkan OpenAI). Regex `^(gpt-5|o\d)` menentukan apakah
 reasoning_effort dikirim. Untuk model reasoning selain gpt-5, use case light
 tetap memakai env/default low. Ini perilaku kode, bukan jaminan semua model
 OpenAI menerima parameter tersebut. Pergantian model perlu memeriksa kontrak

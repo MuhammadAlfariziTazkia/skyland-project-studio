@@ -1,20 +1,32 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
-import vercel from '@astrojs/vercel';
+import cloudflare from '@astrojs/cloudflare';
 import preact from '@astrojs/preact';
 import sitemap from '@astrojs/sitemap';
 import { loadEnv } from 'vite';
 import { alternatesFor } from './src/i18n/routes.ts';
 
 const { PUBLIC_SITE_URL } = loadEnv(process.env.NODE_ENV ?? 'production', process.cwd(), '');
-const site = (PUBLIC_SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` || 'http://localhost:4321').replace(/\/$/, '');
+const site = (PUBLIC_SITE_URL || 'http://localhost:4321').replace(/\/$/, '');
 
 export default defineConfig({
   site,
   output: 'static',
   trailingSlash: 'ignore',
-  adapter: vercel({ maxDuration: 60 }),
+  // Pages are prerendered and served as static assets; only src/pages/api/* runs in the Worker.
+  // Images are optimised with sharp at build time (the Worker never resizes images).
+  adapter: cloudflare({ imageService: 'compile' }),
   integrations: [
+    {
+      // Dev only: copy .env* into process.env so server code reads secrets the same way it does on
+      // Cloudflare (src/lib/env.ts), without touching import.meta.env (which would inline them in builds).
+      name: 'dev-env',
+      hooks: {
+        'astro:server:setup': () => {
+          for (const [k, v] of Object.entries(loadEnv('development', process.cwd(), ''))) process.env[k] ??= v;
+        },
+      },
+    },
     preact(),
     sitemap({
       filter: (page) => !page.includes('/api/'),
@@ -28,7 +40,7 @@ export default defineConfig({
   vite: {
     plugins: [
       {
-        // Vercel serves public/samples/<name>/index.html at /samples/<name>/; mirror that in `astro dev`.
+        // Cloudflare static assets serve public/samples/<name>/index.html at /samples/<name>/; mirror that in `astro dev`.
         name: 'samples-dir-index',
         configureServer(server) {
           server.middlewares.use((req, _res, next) => {

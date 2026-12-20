@@ -7,7 +7,7 @@ Status seluruh keputusan di bawah: **pola yang digunakan saat audit**.
 ## D-01 — Marketing statis dengan island konsultan
 
 **Implementasi:** Astro output static, API opt-out prerender, Preact client:load
-hanya di ConsultPage; adapter Vercel. Halaman layanan dibuat dengan static paths.
+hanya di ConsultPage; adapter Cloudflare Workers (pindah dari Vercel Desember 2026 karena paket Hobby Vercel hanya untuk pemakaian non-komersial). Halaman layanan dibuat dengan static paths.
 
 **Alasan yang tercermin:** konten bisnis dan SEO dapat dirender cepat tanpa
 aplikasi client penuh; konsultasi tetap interaktif. **Konsekuensi:** perubahan

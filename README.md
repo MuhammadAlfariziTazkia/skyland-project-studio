@@ -1,9 +1,9 @@
 # Skyland Project Studio
 
 Landing page + **konsultan AI dengan harga pasti** untuk jasa pembuatan website.
-Bilingual (EN di `/`, ID di `/id/`), USD untuk EN dan IDR untuk ID, tanpa database, siap deploy ke Vercel.
+Bilingual (EN di `/`, ID di `/id/`), USD untuk EN dan IDR untuk ID, tanpa database, siap deploy ke Cloudflare Workers.
 
-**Stack:** Astro 5 (static, SEO-first) · Preact (hanya untuk konsultan) · OpenAI Chat Completions + Structured Outputs (via `fetch`, tanpa SDK) · Nodemailer + Gmail SMTP · Vercel serverless (hanya `/api/*`).
+**Stack:** Astro 5 (static, SEO-first) · Preact (hanya untuk konsultan) · OpenAI Chat Completions + Structured Outputs (via `fetch`, tanpa SDK) · Nodemailer + Gmail SMTP · Cloudflare Workers (halaman = static assets, Worker hanya untuk `/api/*`).
 
 ## Dokumentasi produk, teknis, dan AI agent
 
@@ -48,7 +48,7 @@ Kalau `OPENAI_API_KEY` / `GMAIL_APP_PASSWORD` kosong saat `npm run dev`, konsult
 | --- | --- |
 | `npm run test` | Unit test mesin harga |
 | `npm run check` | Type-check Astro/TS |
-| `npm run build` | Build production (output Vercel) |
+| `npm run build` | Build production (output Cloudflare Workers di `dist/`) |
 | `node scripts/shots.mjs http://localhost:4321 / /id/ /consult/` | Screenshot 375/768/1440px + cek horizontal overflow |
 | `node scripts/audit-responsive.mjs http://localhost:4321` | Audit responsif semua halaman, keempat demo konsep, dan tiap langkah konsultasi di 320–1440px: horizontal overflow, elemen keluar layar, target sentuh < 32px, teks terpotong. Tambahkan `--shots` untuk screenshot, `--no-consult` untuk melewati langkah konsultasi, atau `PAGES=/a/,/b/` untuk membatasi rute. Khusus demo konsep ada satu lintasan tambahan **tanpa** reduced-motion yang melaporkan konten yang tetap transparan (`STUCK`) — bug reveal tidak terlihat pada lintasan utama |
 | `node scripts/e2e-consult.mjs http://localhost:4321 id 375` | Menjalankan seluruh alur konsultasi di browser |
@@ -64,7 +64,7 @@ Script screenshot memakai Chrome lokal (`/usr/bin/google-chrome`); ganti lewat `
 | Variabel | Wajib | Keterangan |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | ✓ | API key OpenAI |
-| `OPENAI_MODEL` | | Default `gpt-5-mini`. Model apa pun yang mendukung Structured Outputs (`json_schema`) |
+| `OPENAI_MODEL` | | Default `gpt-5.4-mini`. Model apa pun yang mendukung Structured Outputs (`json_schema`) |
 | `OPENAI_REASONING_EFFORT` | | Untuk langkah **rencana** saja (default `low`; `minimal` ±40% lebih hemat tapi lebih sering salah pilih fitur). Revisi & mockup otomatis memakai `minimal` di model gpt-5. Diabaikan untuk model non-reasoning (gpt-4.x) |
 | `GMAIL_USER` | ✓ | Alamat Gmail pengirim |
 | `GMAIL_APP_PASSWORD` | ✓ | App Password Gmail (lihat di bawah) |
@@ -110,14 +110,25 @@ Script screenshot memakai Chrome lokal (`/usr/bin/google-chrome`); ganti lewat `
   2. Tambahkan URL-nya di `scripts/capture-portfolio.mjs`, lalu jalankan script tersebut.
   3. Import dua screenshot-nya dan tambahkan warna panelnya di map `visuals` pada `src/components/landing/Work.astro`.
 
-## Deploy ke Vercel
+## Deploy ke Cloudflare Workers
 
-1. Push ke GitHub → di Vercel pilih **Add New → Project** → import repo (framework Astro terdeteksi otomatis).
-2. Isi semua environment variables di atas (Production), terutama `PUBLIC_SITE_URL` = domain final.
-3. Deploy. Hubungkan domain sendiri di **Settings → Domains**, lalu redeploy agar sitemap/canonical memakai domain itu.
-4. **Batasi biaya:** set *monthly budget* di dashboard OpenAI (Project → Limits), dan tambahkan aturan rate-limit di **Vercel → Firewall** untuk path `/api/*` (mis. 20 request/menit per IP). Rate limit bawaan kode hanya best-effort karena tanpa database.
+Konfigurasi ada di `wrangler.jsonc` (Worker `skyland-project-studio`, flag `nodejs_compat`).
 
-Perkiraan biaya: hosting Vercel Hobby gratis, Gmail gratis. Satu konsultasi lengkap = 3 panggilan AI (rencana, revisi, mockup), dengan `gpt-5-mini` biasanya di bawah $0,01.
+1. `npx wrangler login` dengan akun Cloudflare pemilik.
+2. Secret server (sekali, dan setiap nilainya berubah): `npx wrangler secret put NAMA` untuk
+   `OPENAI_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `OWNER_EMAIL`, `QUOTE_SECRET`, `PROMO_CODES`, dll.
+   Setting `PUBLIC_*` tidak disimpan di Cloudflare: nilainya ditanam saat build dari `.env.production`
+   (di-commit, hanya nilai publik; saat build mengalahkan `.env.local`).
+3. `npm run deploy` (build + `wrangler deploy`). Live di https://skyland.project-studios.workers.dev.
+4. Domain sendiri: dashboard Cloudflare → Workers → skyland-project-studio → Settings → Domains & Routes
+   (domain harus memakai DNS Cloudflare), lalu build + deploy ulang agar sitemap/canonical memakai domain itu.
+5. **Batasi biaya:** set *monthly budget* di dashboard OpenAI (Project → Limits), dan tambahkan aturan
+   rate limiting di **Cloudflare → Security → WAF** untuk path `/api/*`. Rate limit bawaan kode hanya best-effort.
+
+Cek lokal di runtime Cloudflare: `npm run build && npx wrangler dev --env-file .env.local`.
+
+Perkiraan biaya: Cloudflare Workers Free mengizinkan pemakaian komersial tetapi CPU dibatasi ~10 ms/request;
+Workers Paid (±$5/bulan) lebih aman untuk API. Gmail gratis. Satu konsultasi lengkap = 3 panggilan AI (rencana, revisi, mockup), dengan `gpt-5.4-mini` biasanya beberapa sen atau kurang.
 
 ## SEO: yang sudah ada
 

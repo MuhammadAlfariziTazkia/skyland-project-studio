@@ -1,16 +1,17 @@
 // Business details shown across the site. Empty social links are hidden automatically.
-const env = import.meta.env;
+// Read each PUBLIC_* key literally: referencing the whole import.meta.env object makes Vite inline every
+// variable it knows, server secrets included, into the server bundle.
 
 export const SITE = {
   name: 'Skyland Project Studio',
   shortName: 'Skyland',
-  url: (env.PUBLIC_SITE_URL || 'http://localhost:4321').replace(/\/$/, ''),
+  url: (import.meta.env.PUBLIC_SITE_URL || 'http://localhost:4321').replace(/\/$/, ''),
   founder: {
     name: 'Muhammad Alfarizi Tazkia',
     role: { en: 'Founder & Web Developer', id: 'Founder & Web Developer', ja: 'ファウンダー兼開発者' },
   },
-  email: env.PUBLIC_CONTACT_EMAIL || '',
-  whatsapp: (env.PUBLIC_WHATSAPP_NUMBER || '').replace(/\D/g, ''),
+  email: import.meta.env.PUBLIC_CONTACT_EMAIL || '',
+  whatsapp: (import.meta.env.PUBLIC_WHATSAPP_NUMBER || '').replace(/\D/g, ''),
   city: 'Kanagawa',
   region: 'Kanagawa',
   country: 'JP',
@@ -20,8 +21,8 @@ export const SITE = {
     instagram: '',
     dribbble: '',
   } as Record<string, string>,
-  gscVerification: env.PUBLIC_GSC_VERIFICATION || '',
-  turnstileSiteKey: env.PUBLIC_TURNSTILE_SITE_KEY || '',
+  gscVerification: import.meta.env.PUBLIC_GSC_VERIFICATION || '',
+  turnstileSiteKey: import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || '',
 };
 
 export const whatsappLink = (text = '') =>

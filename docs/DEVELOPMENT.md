@@ -29,14 +29,14 @@ Optional Turnstile sebaiknya tidak diaktifkan pada fixture lokal.
 | `npm run dev` | Astro dev + dynamic API | Bisa memakai integrasi nyata jika env terisi |
 | `npm run test` | Vitest engine harga, katalog, promo | Bukan API/AI/SMTP/browser integration test |
 | `npm run check` | Astro/TS diagnostics | Tidak menjamin rekomendasi AI tepat |
-| `npm run build` | Prerender + bundle fungsi Vercel | Tidak mengirim request AI/email atau deploy |
-| `npm run preview` | Command Astro preview yang tercantum di package | Jangan anggap emulator Vercel API; dukungan adapter perlu dicek |
+| `npm run build` | Prerender + bundle Worker Cloudflare di `dist/_worker.js` | Tidak mengirim request AI/email atau deploy |
+| `npm run preview` | Command Astro preview | Untuk runtime Cloudflare asli pakai `npx wrangler dev --env-file .env.local` setelah build |
 | `node scripts/e2e-consult.mjs <base> <en\|id\|ja> <width>` | Walkthrough sampai order + screenshots | Memerlukan server fixture lokal |
 | `node scripts/shots.mjs <base> <paths...>` | Responsive screenshot/overflow | Exit nonzero saat horizontal overflow |
 
-Build menulis `dist/` serta `.vercel/output/`. CLI Vercel bukan dependency npm
-proyek ini. Validasi deployment/functions dilakukan di environment Vercel yang
-sebenarnya atau emulator yang dikonfigurasi terpisah.
+Build menulis `dist/` (static assets + `_worker.js`). Wrangler adalah devDependency;
+`npx wrangler dev` menjalankan hasil build di workerd lokal, `npx wrangler deploy`
+mengirimnya. Lihat bagian deploy di README dan OPERATIONS.
 
 ## Browser verification
 

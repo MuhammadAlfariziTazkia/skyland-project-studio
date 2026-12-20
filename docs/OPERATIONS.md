@@ -16,7 +16,7 @@ build/redeploy; dev perlu restart bila env berubah.
 | Setting | Jenis/waktu | Perilaku/default |
 | --- | --- | --- |
 | OPENAI_API_KEY | Server runtime | Wajib untuk AI production; dev kosong → fixture |
-| OPENAI_MODEL | Server runtime | Default gpt-5-mini; dukungan parameter harus sesuai model |
+| OPENAI_MODEL | Server runtime | Default gpt-5.4-mini; dukungan parameter harus sesuai model |
 | OPENAI_REASONING_EFFORT | Server runtime | Default low untuk plan; revisi/mockup gpt-5 dipaksa minimal |
 | GMAIL_USER | Server runtime | Pengirim SMTP; diperlukan bila transport nyata dipakai |
 | GMAIL_APP_PASSWORD | Server runtime | Password aplikasi Gmail, whitespace dibuang; dev kosong → skip email |
@@ -42,27 +42,38 @@ Turnstile sebaiknya diisi sebagai pasangan site key + secret. Hanya site key
 membuat UI menunggu token tetapi tidak mengaktifkan verifikasi server; hanya
 secret membuat create gagal karena UI tidak menyediakan widget/token.
 
-Astro config menentukan site dari PUBLIC_SITE_URL → VERCEL_PROJECT_PRODUCTION_URL
-→ localhost:4321. `SITE.url` hanya memakai PUBLIC_SITE_URL atau localhost.
-Karena fallback dua tempat berbeda, tetapkan PUBLIC_SITE_URL secara eksplisit
-untuk menghindari metadata/URL yang tidak seragam.
+Astro config dan `SITE.url` sama-sama memakai PUBLIC_SITE_URL → localhost:4321.
+Tetapkan PUBLIC_SITE_URL secara eksplisit saat build production; tanpa itu
+canonical/sitemap menunjuk localhost.
 
 Nama/founder/lokasi/sosial dikelola di `src/config/site.ts`, bukan env. Link
 sosial kosong disembunyikan; lokasi sekarang Kanagawa/JP.
 
 ## Deployment
 
-Target kode saat ini Vercel dengan adapter `maxDuration:60`. Tidak ada file
-Sites hosting, Docker, CI workflow, atau provider deploy kedua di repository.
-Production nyata/domain aktif tidak diperiksa dalam audit dokumentasi.
+Target: Cloudflare Workers via `@astrojs/cloudflare` dan `wrangler.jsonc`
+(Worker `skyland-project-studio`, `nodejs_compat`, static assets dari `dist/`).
+Deploy manual dengan Wrangler; tidak ada CI workflow. Secret server disimpan
+dengan `wrangler secret put` dan sampai ke kode lewat `process.env`; PUBLIC_*
+ditanam saat build dari `.env.production` (di-commit, tanpa secret). Kode server
+membaca secret hanya lewat `process.env` (`env.ts`); jangan mengakses
+`import.meta.env` dengan nama dinamis, karena Astro lalu menanam semua isi
+`.env*` ke bundle Worker. Live: https://skyland.project-studios.workers.dev.
+
+Email: Nodemailer di Workers tidak bisa membuka TLS ke IP hasil resolve DNS-nya
+sendiri, jadi `mail.ts` memberi socket `node:tls` yang dibuka dengan hostname
+`smtp.gmail.com:465` (`getSocket`). Port 465 diizinkan Cloudflare; port 25 tidak.
+
+CPU Workers Free ±10 ms/request (menunggu OpenAI/SMTP tidak dihitung);
+pertimbangkan Workers Paid untuk API bila muncul error batas CPU di log.
 
 Urutan operasional pada perubahan yang memang akan dideploy:
 
 1. Jalankan test/check/build pada checkout yang akan dikirim.
-2. Siapkan project Vercel dan environment Production/Preview yang sesuai.
+2. `wrangler login` ke akun pemilik; pastikan secret server sudah di-set (`wrangler secret list`).
 3. Pastikan domain final/kontak/public promo ada sebelum build.
-4. Deploy melalui workflow yang dipakai pemilik; artefak `.vercel/output/`
-   hasil build lokal bukan bukti deploy sudah dilakukan.
+4. `npm run deploy` (build memakai `.env.production` untuk PUBLIC_*, lalu
+   `wrangler deploy`); build lokal saja bukan bukti deploy sudah dilakukan.
 5. Periksa halaman EN/ID, sitemap-index.xml, robots.txt, canonical/hreflang,
    file sample dan API pada environment tujuan.
 6. Pada uji integrasi yang memang diotorisasi, pastikan email pemilik diterima

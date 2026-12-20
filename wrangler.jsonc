@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skyland",
+  // Built by `npm run build` (@astrojs/cloudflare). Pages are static assets; the Worker runs src/pages/api/*.
+  "main": "./dist/_worker.js/index.js",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat: node:crypto, Buffer, nodemailer's net/tls; with this date process.env carries vars + secrets.
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true }
+  // Secrets (OPENAI_API_KEY, GMAIL_*, QUOTE_SECRET, PROMO_CODES, ...) are set with `wrangler secret`,
+  // never here. PUBLIC_* values are inlined at build time from .env / the build environment.
+}
