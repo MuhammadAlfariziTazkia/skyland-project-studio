@@ -32,34 +32,61 @@ html.xp-fade *, html.xp-fade *::before, html.xp-fade *::after {
 html:not(.js) .xp-tg-wrap, html:not(.js) .xp-row { display: none; }
 .xp-tg-wrap { position: relative; display: inline-flex; flex: none; }
 .xp-tg {
-  position: relative; display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 7px 0 14px;
+  position: relative; display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 5px 0 14px;
   border: 1px solid #dce4f2; border-radius: 999px; background: #fff; color: var(--ink-2);
   font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
-  transition: border-color .2s, background-color .2s, color .2s;
+  transition: border-color .2s, background-color .2s, color .2s, box-shadow .3s;
 }
 .xp-tg:hover { border-color: #c3d0e8; }
-.xp-ic { display: none; width: 18px; height: 18px; }
-.xp-ic svg { width: 100%; height: 100%; }
-.xp-ic .sun { display: none; }
-.xp-track { position: relative; flex: none; width: 30px; height: 18px; border-radius: 999px; background: #dfe6f3; transition: background .35s var(--ease-io); }
-.xp-track i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(11, 26, 58, .25); transition: transform .35s var(--ease-io); }
-[aria-checked='true'] > .xp-track { background: linear-gradient(90deg, #4a78ff, #8d7cf0); }
-[aria-checked='true'] > .xp-track i { transform: translateX(12px); }
+
+/* The track holds both modes: sun left, planet right. The knob slides under the active one; the other stays a
+   faint hint of where the switch leads. Sizes are variables so phones can shrink it as one piece. */
+.xp-track {
+  --w: 54px; --h: 30px; --k: 24px; --g: calc((var(--h) - var(--k)) / 2);
+  position: relative; flex: none; width: var(--w); height: var(--h); border-radius: 999px;
+  background: #eaf0fa; box-shadow: inset 0 0 0 1px rgba(36, 89, 224, .08), inset 0 1px 2px rgba(11, 26, 58, .06);
+  transition: background-color .45s var(--ease-io), box-shadow .45s var(--ease-io);
+}
+.xp-knob {
+  position: absolute; top: var(--g); left: var(--g); width: var(--k); height: var(--k); border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(11, 26, 58, .16), 0 3px 8px rgba(11, 26, 58, .12);
+  transition: transform .5s var(--ease-io), background-color .45s, box-shadow .45s;
+}
+.xp-s { position: absolute; top: var(--g); display: grid; place-items: center; width: var(--k); height: var(--k); pointer-events: none; }
+.xp-s.sun { left: var(--g); color: #f5a524; }
+.xp-s.planet { right: var(--g); color: #8693b3; }
+.xp-s svg { width: 66%; height: 66%; overflow: visible; transition: transform .6s var(--ease-io), opacity .45s; }
+.xp-s.planet svg { transform: rotate(-12deg) scale(.9); }
+/* A small lean toward the other side on hover: the switch shows it can move before it is pressed. */
+@media (hover: hover) {
+  [aria-checked='false']:hover .xp-knob { transform: translateX(3px); }
+  [aria-checked='false']:hover .xp-s.planet { color: #6f7fa6; }
+  [aria-checked='true']:hover .xp-knob { transform: translateX(calc(var(--w) - var(--k) - 2 * var(--g) - 3px)); }
+}
+
+[aria-checked='true'] .xp-track { background: #0b1024; box-shadow: inset 0 0 0 1px rgba(124, 170, 255, .28), 0 0 18px rgba(91, 140, 255, .16); }
+[aria-checked='true'] .xp-knob {
+  transform: translateX(calc(var(--w) - var(--k) - 2 * var(--g)));
+  background: linear-gradient(135deg, #5b8cff, #a68bff); box-shadow: 0 0 0 1px rgba(255, 255, 255, .18) inset, 0 2px 10px rgba(110, 120, 255, .5);
+}
+[aria-checked='true'] .xp-s.sun { color: rgba(255, 255, 255, .38); }
+[aria-checked='true'] .xp-s.sun svg { transform: rotate(-90deg) scale(.82); }
+[aria-checked='true'] .xp-s.planet { color: #fff; }
+[aria-checked='true'] .xp-s.planet svg { transform: none; }
+
 .xp-tg.xp-pulse { border-color: var(--blue); }
-.xp-tg.xp-pulse::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; animation: xp-pulse 1.7s var(--ease-out) .2s 2; }
+.xp-tg.xp-pulse .xp-track::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: xp-pulse 1.7s var(--ease-out) .2s 2; }
 @keyframes xp-pulse { from { box-shadow: 0 0 0 0 rgba(36, 89, 224, .45); } to { box-shadow: 0 0 0 12px rgba(36, 89, 224, 0); } }
 
-/* Mobile menu row: the readable version of the icon in the bar. */
+/* Mobile menu row: the readable version of the switch in the bar. */
 .xp-row { display: none; }
 
 @media (max-width: 959px) {
-  .xp-tg { width: 40px; padding: 0; gap: 0; justify-content: center; }
-  /* Out of the layout, still the switch's name: aria-labelledby reads hidden elements. */
+  /* Phones: the track alone is the switch (still 40px tall to tap); its name stays via aria-labelledby. */
+  .xp-tg { padding: 0; gap: 0; border-color: transparent; background: none; }
+  .xp-tg:hover, .xp-tg.xp-pulse { border-color: transparent; }
   .xp-tg .xp-lbl { display: none; }
-  .xp-tg .xp-track { display: none; }
-  .xp-ic { display: block; }
-  .xp-tg[aria-checked='true'] .orbit { display: none; }
-  .xp-tg[aria-checked='true'] .sun { display: block; }
+  .xp-tg .xp-track { --w: 50px; --h: 28px; --k: 22px; }
   .xp-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px;
     padding: 14px 4px; background: none; border: 0; border-bottom: 1px solid var(--line-2);
@@ -68,7 +95,8 @@ html:not(.js) .xp-tg-wrap, html:not(.js) .xp-row { display: none; }
 }
 /* 320px phones: the switch is the header's fourth control, so the bar tightens its gaps to keep the burger on screen. */
 @media (max-width: 359px) {
-  .xp-tg { width: 36px; height: 36px; }
+  .xp-tg { border-width: 0; }
+  .xp-tg .xp-track { --w: 44px; --h: 26px; --k: 20px; }
   html .site-header .nav { gap: 8px; }
   html .site-header .right { gap: 6px; }
 }
@@ -110,7 +138,8 @@ html:not(.js) .xp-tg-wrap, html:not(.js) .xp-row { display: none; }
 .xp-stage, .xp-sky { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .xp-tg.xp-pulse::after, .xp-inv-art i { animation: none; }
+  .xp-tg.xp-pulse .xp-track::after, .xp-inv-art i { animation: none; }
+  .xp-knob, .xp-s svg, .xp-track { transition: none; }
   .xp-pop { transition: none; }
 }
 
@@ -191,17 +220,15 @@ html[data-theme='xp']:not(#_) {
   & :is(.lang-btn, .burger, .xp-tg) { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .12); color: var(--ink-2); }
   & :is(.lang-btn, .burger, .xp-tg):hover { border-color: rgba(255, 255, 255, .24); }
   & .lang-btn[aria-expanded='true'] { border-color: var(--blue); }
-  & .xp-tg[aria-checked='true'] { color: var(--ink); border-color: rgba(124, 170, 255, .35); box-shadow: 0 0 20px rgba(91, 140, 255, .18); }
-  & .xp-tg[aria-checked='true'] .xp-ic { color: #ffd27a; }
+  & .xp-tg[aria-checked='true'] { color: var(--ink); border-color: rgba(124, 170, 255, .3); }
   & .flag { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
   & .lang-list { background: #0d1222; border-color: rgba(255, 255, 255, .08); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
   & .lang-opt { color: var(--ink-2); }
   & .lang-opt:hover { background: rgba(255, 255, 255, .05); color: var(--ink); }
   & .lang-opt.on { color: var(--ink); }
-  & .xp-row .xp-track { background: rgba(255, 255, 255, .12); }
-  & .xp-row[aria-checked='true'] .xp-track { background: linear-gradient(90deg, #4a78ff, #8d7cf0); }
   @media (max-width: 959px) {
     & .site-header .links { background: var(--bg); border-top-color: var(--line); }
+    & :is(.xp-tg, .xp-tg:hover, .xp-tg[aria-checked='true']) { background: none; border-color: transparent; }
   }
 
   /* ── Hero ──────────────────────────────────────────────────────────────────────────────────────────────── */

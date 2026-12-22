@@ -53,7 +53,8 @@ file yang sama.
   Horizon WebGL (setengah resolusi, 30fps, pause offscreen) dengan fallback CSS.
 - Tilt ±3° (Services viewport, panel Work), spotlight di kartu, reveal dengan
   depth-of-field, aurora di Offer, wordmark footer.
-- Switch: pill dengan label di desktop, ikon di HP, baris di menu mobile. Transisi
+- Switch: track berisi dua ikon (matahari = Light, planet bercincin = Experimental),
+  knob bergeser ke mode aktif. Desktop berlabel, HP track saja, plus baris di menu mobile. Transisi
   lingkaran via View Transitions (fallback crossfade), hint sekali "kembali di
   sini", dan sinkron antar tab.
 - Ajakan: muncul 2,8 detik setelah load di home, non-modal, Esc menutup, dan hilang

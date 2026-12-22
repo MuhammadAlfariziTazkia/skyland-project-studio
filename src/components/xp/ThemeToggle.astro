@@ -1,6 +1,6 @@
 ---
-// The Light ↔ Experimental switch. `header` sits in the site header (label + track on desktop, icon on
-// phones) and carries the one-time invitation and the "switch back here" hint; `row` is the full-width line in
+// The Light ↔ Experimental switch. `header` sits in the site header (label + track on desktop, the track alone
+// on phones) and carries the one-time invitation and the "switch back here" hint; `row` is the full-width line in
 // the mobile menu. Every switch has data-xp-toggle, and src/scripts/theme.ts keeps them all in step.
 import { xpStrings } from '../../i18n/xp';
 import type { Locale } from '../../lib/schemas';
@@ -8,21 +8,26 @@ import type { Locale } from '../../lib/schemas';
 interface Props { locale: Locale; variant?: 'header' | 'row'; invite?: boolean }
 const { locale, variant = 'header', invite = false } = Astro.props;
 const s = xpStrings[locale];
+// Both modes live in the track — sun (Light) left, ringed planet (Experimental) right — and the knob sits under
+// the active one, so the switch shows where you are and where it leads. The planet echoes the hero's horizon.
+const track = (id: string) => (
+  `<span class="xp-track" aria-hidden="true"><i class="xp-knob"></i>` +
+  `<span class="xp-s sun"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.7" fill="currentColor"/><path d="M10 1.9v2.3M10 15.8v2.3M1.9 10h2.3M15.8 10h2.3M4.3 4.3l1.6 1.6M14.1 14.1l1.6 1.6M4.3 15.7l1.6-1.6M14.1 5.9l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>` +
+  `<span class="xp-s planet"><svg viewBox="0 0 20 20"><mask id="${id}"><rect width="20" height="20" fill="#fff"/><path d="M1.65 13.37A9 3.2 -22 0 0 18.35 6.63" fill="none" stroke="#000" stroke-width="4"/></mask>` +
+  `<path d="M1.65 13.37A9 3.2 -22 0 1 18.35 6.63" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55"/><circle cx="10" cy="10" r="5.1" fill="currentColor" mask="url(#${id})"/>` +
+  `<path d="M1.65 13.37A9 3.2 -22 0 0 18.35 6.63" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span></span>`
+);
 ---
 {variant === 'row' ? (
   <button type="button" class="xp-row" role="switch" aria-checked="false" data-xp-toggle>
     <span class="xp-row-lbl">{s.row}</span>
-    <span class="xp-track" aria-hidden="true"><i></i></span>
+    <Fragment set:html={track('xp-pm-row')} />
   </button>
 ) : (
   <div class="xp-tg-wrap" data-xp-wrap data-invite={invite ? '1' : undefined}>
     <button type="button" class="xp-tg" role="switch" aria-checked="false" aria-labelledby="xp-tg-label" data-xp-toggle data-to-xp={s.toXp} data-to-light={s.toLight}>
-      <span class="xp-ic" aria-hidden="true">
-        <svg class="orbit" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2" fill="currentColor" /><ellipse cx="10" cy="10" rx="8.2" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.4" transform="rotate(-24 10 10)" /></svg>
-        <svg class="sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.6" fill="currentColor" /><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4M4.2 4.2l1.7 1.7M14.1 14.1l1.7 1.7M4.2 15.8l1.7-1.7M14.1 5.9l1.7-1.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
-      </span>
       <span class="xp-lbl" id="xp-tg-label">{s.label}</span>
-      <span class="xp-track" aria-hidden="true"><i></i></span>
+      <Fragment set:html={track('xp-pm-tg')} />
     </button>
     {invite && (
       <div class="xp-pop xp-invite" role="dialog" aria-modal="false" aria-labelledby="xp-invite-title" hidden data-xp-invite>
