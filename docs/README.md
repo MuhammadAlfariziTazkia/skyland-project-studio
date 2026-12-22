@@ -19,8 +19,9 @@ yang akan diubah. Tidak perlu memasukkan seluruh dokumentasi ke setiap prompt.
 | --- | --- |
 | [PRODUCT.md](PRODUCT.md) | Untuk siapa, masalah apa, janji bisnis, journey, scope produk |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, batas browser/server, struktur kode, state, SEO, demo |
-| [DOMAIN_PRICING.md](DOMAIN_PRICING.md) | Arti Plan/Page/Feature/Quote, formula dan invariant harga |
-| [API_AI.md](API_AI.md) | Kontrak empat API, schema, AI generation/revision, error dan guard |
+| [DOMAIN_PRICING.md](DOMAIN_PRICING.md) | Arti Plan/Page/Feature/Quote, formula dan invariant harga katalog |
+| [PRICING_RUBRIC.md](PRICING_RUBRIC.md) | Standar kompleksitas fitur chat: driver, tier, anchor, tarif, kalibrasi |
+| [API_AI.md](API_AI.md) | Kontrak empat API, schema, AI interview/scope/mockup, error dan guard |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Setup, commands, recipe perubahan, standar UI, verifikasi |
 | [OPERATIONS.md](OPERATIONS.md) | Environment, deploy Cloudflare Workers, order/email, troubleshooting |
 | [DECISIONS.md](DECISIONS.md) | Keputusan yang terwujud di kode dan konsekuensinya |
@@ -85,10 +86,10 @@ repository agar tetap dapat dibaca setelah clone di mesin lain.
 | Area | Otoritas implementasi |
 | --- | --- |
 | Scope/janji layanan saat ini | Copy EN/ID, `LegalPage.astro`, `payment_terms` |
-| Harga, visibility halaman, timeline | `src/lib/pricing.ts` + data + test |
+| Harga, visibility halaman, timeline | `src/lib/pricing.ts` (katalog), `src/lib/scope.ts` (chat) + data + test |
 | Request dan hasil parsing | `src/lib/schemas.ts` |
 | Kontrak ke model AI | JSON Schema dan prompt di `src/lib/openai.ts` |
-| Alur dan state browser | `Consultant.tsx` dan komponen step |
+| Alur dan state browser | `src/components/chat/ChatConsultant.tsx` dan komponennya |
 | Delivery penawaran | API order + `src/lib/mail.ts` |
 | Routing bilingual | `src/i18n/routes.ts` + file `src/pages/` |
 | Build/deployment | `package.json`, lockfile, `astro.config.mjs` |

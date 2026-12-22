@@ -1,8 +1,5 @@
-import { type Locale, type Region } from './schemas';
-import { quote } from './pricing';
-import { simplePlan } from './advisor';
+import type { Region } from './schemas';
+import { entryPrice } from './scope';
 
-// Café menu with WhatsApp ordering, the same bounded scope the guide offers.
-export function demoQuote(locale: Locale, region: Region) {
-  return quote(simplePlan('wa', 0, locale, region), { region, design: 'template', content: 'ready', timeline: 'normal', promoCode: '' }, locale);
-}
+// Café menu with WhatsApp ordering: the same small scope the chat would price for that answer.
+export const demoPrice = (region: Region) => entryPrice('wa', region).price;

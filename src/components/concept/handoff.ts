@@ -1,47 +1,44 @@
 import type { ConceptKey } from '../../i18n/routes';
 import { CONCEPT_MOCKUPS } from '../../lib/samples/mockups';
-import { conceptBrief, planKey } from '../../lib/samples/plan';
+import { conceptBrief } from '../../lib/samples/plan';
 import { SAMPLE_SPECS } from '../../lib/samples/specs';
 import type { Locale, Plan, Region } from '../../lib/schemas';
-
-const STORE = 'skyland-consult-v2';
+import { CHAT_STORE } from '../chat/store';
 
 /**
- * Seeds the consultant's own state and jumps to its result step. The consultant restores whatever is in
- * this key, so the client lands on a rendered mockup and a price with no AI call: `mockupKey` has to
- * match `planKey(plan)` or the result step would ask the model for copy it already has.
+ * Seeds the chat consultation with this concept and sends the visitor there. The chat shows the concept's
+ * catalog quote as a read-only invoice with its hand-written mockup, so no AI call is made. Features are
+ * changed on the concept page, which is where `back` points.
  *
  * Shared by the catalog panel and the template panel, so both hand over exactly the same state shape.
  */
 export function handOffToConsultant(opts: { concept: ConceptKey; locale: Locale; region: Region; plan: Plan; consultHref: string; overwrite: string }) {
-  const { concept, locale, region, plan, consultHref, overwrite } = opts;
+  const { concept, locale, plan, consultHref, overwrite } = opts;
   const spec = SAMPLE_SPECS[concept];
   try {
-    const raw = localStorage.getItem(STORE);
-    const saved = raw ? (JSON.parse(raw) as { plan?: unknown; step?: string }) : null;
-    if (saved?.plan && saved.step && saved.step !== 'describe' && !confirm(overwrite)) return;
+    const raw = localStorage.getItem(CHAT_STORE);
+    const saved = raw ? (JSON.parse(raw) as { brief?: string; catalog?: unknown; quoteId?: string }) : null;
+    if (saved && !saved.quoteId && (saved.brief || saved.catalog) && !confirm(overwrite)) return;
   } catch {
     /* unreadable state is nothing worth protecting */
   }
+  const mockup = CONCEPT_MOCKUPS[concept][locale];
   const state = {
-    step: 'result',
-    description: conceptBrief(spec, locale),
-    plan,
-    mockup: CONCEPT_MOCKUPS[concept][locale],
-    mockupKey: planKey(plan),
-    theme: spec.theme,
-    choices: { region, design: spec.design, content: 'ready', timeline: 'normal', promoCode: '' },
-    promo: null,
-    revision: '',
-    revisionUsed: false,
-    reviseNote: '',
-    answers: {},
-    quoteId: '',
+    catalog: {
+      name: mockup.brandName,
+      back: location.pathname,
+      description: conceptBrief(spec, locale),
+      plan,
+      mockup,
+      theme: spec.theme,
+      // The market is not stored: the chat always takes it from the device.
+      choices: { design: spec.design, content: 'ready', timeline: 'normal' },
+    },
   };
   try {
-    localStorage.setItem(STORE, JSON.stringify(state));
+    localStorage.setItem(CHAT_STORE, JSON.stringify(state));
   } catch {
-    /* private mode: fall through to the consultant, which will start from the brief instead */
+    /* private mode: the chat starts from the beginning instead */
   }
   location.href = consultHref;
 }

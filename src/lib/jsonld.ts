@@ -1,5 +1,6 @@
 import pricing from '../../data/pricing.json';
-import { currencyOf, quote, regionFor, startingPrice, templateOffered } from './pricing';
+import { currencyOf, quote, regionFor, templateOffered } from './pricing';
+import { startingPrice } from './scope';
 import { SITE, socialLinks } from '../config/site';
 import { getDict } from '../i18n';
 import { ROUTES, SERVICE_KEYS, conceptPath, servicePath, type ConceptKey, type ServiceKey } from '../i18n/routes';

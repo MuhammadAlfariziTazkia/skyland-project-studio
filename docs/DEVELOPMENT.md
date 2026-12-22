@@ -32,6 +32,7 @@ Optional Turnstile sebaiknya tidak diaktifkan pada fixture lokal.
 | `npm run build` | Prerender + bundle Worker Cloudflare di `dist/_worker.js` | Tidak mengirim request AI/email atau deploy |
 | `npm run preview` | Command Astro preview | Untuk runtime Cloudflare asli pakai `npx wrangler dev --env-file .env.local` setelah build |
 | `node scripts/e2e-consult.mjs <base> <en\|id\|ja> <width>` | Walkthrough sampai order + screenshots | Memerlukan server fixture lokal |
+| `node scripts/check-xp.mjs <base> [--shots]` | Experimental mode: tanpa flash, persistensi, ajakan sekali, reduced motion, tanpa WebGL, kontras, overflow 3 lebar × 2 mode | Tidak mengirim apa pun; screenshot `.shots/xp/` bukan assertion visual |
 | `node scripts/shots.mjs <base> <paths...>` | Responsive screenshot/overflow | Exit nonzero saat horizontal overflow |
 
 Build menulis `dist/` (static assets + `_worker.js`). Wrangler adalah devDependency;
@@ -45,23 +46,41 @@ development. Pada alur konsultasi mode ini mengabaikan kredensial OpenAI,
 SMTP dan Turnstile serta melewati pembatasan frekuensi untuk tes berulang.
 Gunakan Chrome lokal atau set `CHROME_PATH`.
 
+Untuk melihat harga pasar lain dari laptop ini, set `PUBLIC_TEST_MARKET=ID`
+(atau `JP`, `GLOBAL`) di `.env.local` lalu restart `npm run dev`. Hanya berlaku
+di dev. Kosongkan sebelum menjalankan `check-chat.mjs`, yang memeriksa ketiga
+pasar dan akan berhenti dengan pesan bila nilai ini masih terisi.
+
 ```sh
 SKYLAND_FIXTURES=1 npm run dev -- --host 127.0.0.1 --port 4532
 ```
 
-Di terminal lain, dengan pilot aktif, jalankan
+Di terminal lain jalankan
 
 ```sh
 node scripts/e2e-consult.mjs http://127.0.0.1:4532 id 375
-node scripts/e2e-consult.mjs http://127.0.0.1:4532 en 1440
+node scripts/e2e-consult.mjs http://127.0.0.1:4532 en 1280
 node scripts/e2e-consult.mjs http://127.0.0.1:4532 ja 390
-node scripts/check-advisor.mjs http://127.0.0.1:4532
+node scripts/check-chat.mjs http://127.0.0.1:4532
+CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  PAGES=/consult/,/id/konsultasi/ node scripts/audit-responsive.mjs http://127.0.0.1:4532
 ```
 
-E2E mengirim order simulasi setelah memeriksa penanda fixture dan menguji
-total server serta persetujuan saat reload. Skrip kedua memeriksa pasar,
-pilihan kuota dan skenario AI gagal (502 sengaja disimulasikan). Screenshot
-ada di `.shots/`. Ini tidak menguji respons model atau email sungguhan.
+E2E chat **mengirim order simulasi** setelah memeriksa header fixture:
+brief travel → pilihan, "pilihkan saja", jawaban sendiri lewat kolom inline
+(composer bawah harus tersembunyi selama pertanyaan terbuka) → pertanyaan materi
+→ ronde lanjutan ("satu hal lagi") → Cukup → gaya → invoice (total ID
+Rp2.200.000, kolom promo terlihat) → toggle panel admin mematikan booking dan
+menyalakannya lagi (Rp1.000.000) → mockup → validasi kontak → consent tidak
+dipulihkan saat reload → order. `check-chat.mjs` tidak mengirim order: memeriksa
+harga tiga pasar di landing/layanan/chat (jalankan server dengan
+`PUBLIC_TEST_MARKET=` kosong bila `.env.local` memaksa pasar), kotak promo
+terlihat di semua pasar, pertanyaan fallback
+saat interview gagal (502 disimulasikan), dan brief domain terblokir menjadi
+`discuss`. `audit-responsive.mjs` memerlukan `.shots/plan.json` dan
+`.shots/mockup.json` (Plan katalog + Mockup, mis. dari seed halaman konsep di
+`localStorage['skyland-chat-v1']`). Screenshot ada di `.shots/`. Ini tidak
+menguji respons model atau email sungguhan.
 
 ## Recipe perubahan
 
@@ -72,9 +91,12 @@ ada di `.shots/`. Ini tidak menguji respons model atau email sungguhan.
    menerapkan rate baru secara otomatis.
 3. Selaraskan reference cases dan anchor Tegak jika pemilik memang mengubah
    kebijakan harga. Jangan mengganti expected hanya untuk menyembunyikan bug.
-4. Jalankan unit test; periksa fixed/range/discuss, unit halaman/item,
+4. Harga fitur chat ada di `rubric` (tarif, tier, anchor); lihat
+   [PRICING_RUBRIC](PRICING_RUBRIC.md). Uji kalibrasi di `tests/scope.test.ts`
+   menjaga kasus kafe/travel/toko online dalam ±10%.
+5. Jalankan unit test; periksa fixed/range/discuss, unit halaman/item,
    inclusion, pembulatan, minimum, stack diskon, dan estimasi hari kerja.
-5. Periksa live UI, marketing demo, rincian result, dan email pada konfigurasi
+6. Periksa live UI, marketing demo, invoice chat, dan email pada konfigurasi
    yang sama. PUBLIC env memerlukan build/deploy baru.
 
 Jangan menaruh kode promo di JSON, menambahkan rumus harga terpisah dalam UI,
@@ -113,14 +135,18 @@ rg 'SERVICE_KEYS|SERVICE_SLUGS|SERVICE_PRICING_ID|services_list' src tests
 
 ### UI konsultan dan storage
 
-State utama ada di Consultant.tsx; PlanStep/OrderStep menerima props/callback.
-Gunakan hook Preact dari `preact/hooks`; jangan impor React hook.
+State utama ada di `src/components/chat/ChatConsultant.tsx`; `QuestionCard`,
+`ThemeCards`, `Invoice`, `ContactCard` menerima props/callback. Copy ada di
+`src/i18n/chat.ts` (EN/ID/JA, tipe dari ID). Gunakan hook Preact dari
+`preact/hooks`; jangan impor React hook.
 
 Jika kontrak berubah, periksa request Zod, output model, callback edit manual,
-restoration storage lama, mockup cache, server order, dan email. Bila mengganti
+restoration `skyland-chat-v1` (`load()`), seed halaman konsep (`handoff.ts`),
+mockup cache, server order, dan email. Bila mengganti
 storage key, tentukan apakah data lama dimigrasi atau direset; jangan menyatakan
 migrasi ada tanpa kode. Uji back navigation, refresh, pilihan bahasa/region,
-busy/error recovery, revisi, dan mockup yang sebelumnya dicache.
+busy/error recovery, "Ubah" jawaban, toggle dependensi, dan mockup yang
+sebelumnya dicache.
 
 ### Prompt/model AI
 

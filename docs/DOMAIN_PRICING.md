@@ -1,32 +1,24 @@
 # Domain, katalog, dan mesin harga
 
-## Pilot konsultasi Indonesia
+## Dua mesin harga
 
-Tiga penawaran terbatas di `data/pricing.json → pilot` mendahului formula
-katalog reguler bila `plan.starter` valid. Acuan berasal dari
-[riset dan simulasi V5](riset-penawaran-id/README.md). Angka ini hipotesis
-untuk pengujian, terutama booking yang memakai harga iklan sebagai proksi.
+| Jalur | Mesin | Dipakai untuk |
+| --- | --- | --- |
+| Konsultasi chat | `src/lib/scope.ts`, `pricing.json → rubric` | Rincian fitur dari AI (anchor/driver → tier → jam → harga), harga "mulai dari" ID, demo How It Works |
+| Katalog | `quote()` di `src/lib/pricing.ts` | Halaman konsep, template, harga "mulai dari" JP/GLOBAL, order `kind: 'plan'` |
 
-| Cakupan | Pembanding | Jam | Harga |
-| --- | ---: | ---: | ---: |
-| Profil satu halaman | Rp350.000 | 7 | Rp320.000 |
-| Katalog hingga 10 item dan WhatsApp | Rp500.000 | 10 | Rp450.000 |
-| Hingga 10 pilihan dan persetujuan satu admin | Rp1.200.000 | 23 | Rp1.080.000 |
+Standar rubrik, tarif (ID Rp50.000/jam), kalibrasi, dan sumber riset ada di
+[PRICING_RUBRIC.md](PRICING_RUBRIC.md). Kedua mesin berbagi `discountRule()`
+(satu diskon; ID tanpa founding otomatis, kode promo boleh), `formatPrice()`, dan
+pembulatan per pasar. Sejak 23 Desember 2026 katalog ID juga Rp50.000/jam, sama
+dengan rubrik chat, sehingga halaman konsep dan chat berada di skala yang sama.
+Paket pilot ID (`pricing.json → pilot`, `starter.ts`, `PUBLIC_ID_PILOT`) sudah
+dihapus pada 22 Desember 2026; perannya diambil alih rubrik.
 
-`starterPrice` membulatkan 90% pembanding ke atas per Rp10.000. Tahan paket
-jika harga di bawah jam × Rp35.000 × 1,20. Biaya dan cadangan ini asumsi.
-Catat jam aktual termasuk komunikasi, dua revisi dan dukungan 30 hari sebelum
-menyimpulkan margin. Durasi minimum dibulatkan ke atas dari jam dibagi enam,
-maksimum ditambah dua hari kerja. Tidak ada diskon atau minimum katalog
-tambahan. Satu bahasa, materi siap, templat, jadwal normal. Harga sekali bayar
-di luar domain, hosting dan layanan pihak ketiga.
-
-`starterPlan` membangun lingkup baku. Server membangun ulang sebelum order,
-memeriksa versi, pasar, jumlah item, pilihan dan isi rencana. Naikkan versi
-jika lingkup berubah. Set `PUBLIC_ID_PILOT=0` dan build ulang untuk mematikan
-paket. JP, GLOBAL, reservasi otomatis dan checkout tetap memakai katalog
-reguler. Integrasi, risiko dan lingkup belum jelas dapat menghasilkan rentang
-atau permintaan pembahasan. Aturan di bawah berlaku untuk katalog reguler.
+Migrasi bertahap: katalog tetap berlaku untuk halaman konsep dan "mulai dari"
+di luar ID sampai pemilik memutuskan memindahkannya ke rubrik. Akibatnya harga
+"mulai dari" JP/GLOBAL bisa lebih tinggi daripada hasil chat untuk lingkup kecil.
+Aturan di bawah berlaku untuk katalog.
 
 ## Sumber dan tipe
 
@@ -110,14 +102,17 @@ tanpa meregenerasi harga menggagalkan `tests/pricing.test.ts`.
 
 | ID | Jam | Base IDR | Base JPY | Base USD | Halaman | Hari kerja | design_share | risk_tier |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
-| company_profile | 24 | 2.250.000 | 75,000 | 650 | 5 | 5-9 | 0.75 | standard |
-| landing_page | 12 | 1.100.000 | 40,000 | 325 | 1 | 2-4 | 0.85 | standard |
-| online_store | 85 | 7.900.000 | 270,000 | 2300 | 6 | 12-21 | 0.35 | elevated |
-| personal_portfolio | 16 | 1.500.000 | 50,000 | 425 | 4 | 3-6 | 0.80 | standard |
-| online_course | 95 | 8.850.000 | 300,000 | 2575 | 7 | 18-30 | 0.35 | elevated |
-| booking_reservation | 92 | 8.550.000 | 290,000 | 2475 | 5 | 10-16 | 0.35 | elevated |
-| custom_web_app | 130 | 12.100.000 | 410,000 | 3500 | 6 | 20-40 | 0.30 | review |
-| blog_media | 30 | 2.800.000 | 95,000 | 800 | 5 | 6-10 | 0.60 | standard |
+| company_profile | 24 | 1.200.000 | 75,000 | 650 | 5 | 5-9 | 0.75 | standard |
+| landing_page | 12 | 600.000 | 40,000 | 325 | 1 | 2-4 | 0.85 | standard |
+| online_store | 85 | 4.250.000 | 270,000 | 2300 | 6 | 12-21 | 0.35 | elevated |
+| personal_portfolio | 16 | 800.000 | 50,000 | 425 | 4 | 3-6 | 0.80 | standard |
+| online_course | 95 | 4.750.000 | 300,000 | 2575 | 7 | 18-30 | 0.35 | elevated |
+| booking_reservation | 92 | 4.600.000 | 290,000 | 2475 | 5 | 10-16 | 0.35 | elevated |
+| custom_web_app | 130 | 6.500.000 | 410,000 | 3500 | 6 | 20-40 | 0.30 | review |
+| blog_media | 30 | 1.500.000 | 95,000 | 800 | 5 | 6-10 | 0.60 | standard |
+
+Harga fitur ID = `est_hours` × 50.000 dibulatkan Rp25.000 (mis. form kontak 2 jam
+= Rp100.000). Dihasilkan ulang dengan skrip sekali jalan pada 23 Des 2026.
 
 `design_share` adalah porsi base yang benar-benar kerja desain; hanya porsi itu
 yang disentuh pengali desain/konten. `risk_tier: review` berarti paket itu
@@ -184,8 +179,8 @@ state/callback. Caller baru harus mempertahankan kontrak input.
 8. `price = round(running / round_to) x round_to`, kemudian minimal region.
 9. `priceHigh = roundTo(price x range_upper)`.
 10. **Status ditentukan risiko lebih dulu, nominal kemudian** (lihat di bawah).
-11. Terapkan **satu** diskon terbesar yang berlaku; tidak menumpuk; tidak di
-    pasar yang ada di `discount_policy.no_discount_markets`.
+11. Terapkan **satu** diskon terbesar yang berlaku; tidak menumpuk; founding
+    tidak berlaku di pasar `discount_policy.no_founding_markets`.
 
 Karena `est_hours` dan harga katalog mengasumsikan `semi_custom`, nilai pengali
 desain adalah `template 0,9 / semi_custom 1,0 / full_custom 1,15`. Sebelumnya
@@ -219,9 +214,9 @@ Helper di `src/lib/samples/plan.ts`:
   menaik.** Itu menghasilkan keempat tier pemilik (dibutuhkan+murah →
   dibutuhkan+mahal → opsional+murah → opsional+mahal) tanpa ambang "murah" yang
   dikarang, dan menaruh pekerjaan bernilai tinggi berbiaya rendah di puncak daftar.
-- `planKey(plan)` — **dipakai bersama `Consultant.tsx`.** Layar hasil memakai ini
-  sebagai cache key mockup; kalau keduanya berbeda, state yang di-seed halaman
-  konsep akan dianggap basi dan memanggil `/api/mockup` yang tidak perlu.
+- `planKey(plan)` — kunci identitas rencana (service, nama halaman, ID fitur).
+  Chat tidak membutuhkannya: seed dari halaman konsep membawa mockup tulisan
+  tangan, jadi `/api/mockup` tidak dipanggil.
 
 Harga esensial sengaja di bawah scope penuh: esensial adalah harga masuk, dan
 target fee di [riset 01](PRICING_RESEARCH_01_MARKET.md) adalah scope v1 penuh.
@@ -332,7 +327,7 @@ Arden GLOBAL menjadi `fixed $9.150` tanpa perubahan kebutuhan bisnis apa pun.
 
 | Pasar | Currency | Round harga | Round katalog | Minimum | Maksimum otomatis | Tarif/jam |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| ID | IDR | 50,000 | 25,000 | 750,000 | 20,000,000 | 93,000 |
+| ID | IDR | 50,000 | 25,000 | 500,000 | 10,000,000 | 50,000 |
 | JP | JPY | 1,000 | 1,000 | 30,000 | 700,000 | 3,150 |
 | GLOBAL | USD | 25 | 5 | 250 | 6,000 | 27 |
 
@@ -353,7 +348,7 @@ default locale di luar browser. Tidak ada state tersimpan di jalur ini.
 
 Island **tidak boleh memanggil `marketFromClient()` sendiri.** Satu-satunya jalur
 adalah hook `useMarket(locale)` di `src/components/useMarket.ts`, dipakai
-`ConceptPricing.tsx` dan `Consultant.tsx`. Hook itu mulai dari `regionFor(locale)`
+`ConceptPricing.tsx` dan `ChatConsultant.tsx`. Hook itu mulai dari `regionFor(locale)`
 — nilai yang sudah ada di HTML prerender — lalu menetap pada hasil deteksi di
 efek pertama. Menyelesaikannya sebelum render pertama bukan pilihan: island ikut
 diprerender, jadi state "sedang mendeteksi" akan menjadi HTML statisnya dan setiap
@@ -426,8 +421,11 @@ argument `promo` yang sudah divalidasi diperlukan.
 
 **Satu diskon, tidak menumpuk.** Yang berlaku adalah persentase terbesar antara
 founding dan promo, dibatasi `max_discount_percent` (default **10**). Pasar dalam
-`discount_policy.no_discount_markets` (saat ini `ID`) tidak mendapat diskon sama
-sekali, karena harga list-nya sudah disubsidi di bawah lantai biaya pemilik.
+`discount_policy.no_founding_markets` (saat ini `ID`) tidak mendapat diskon klien
+pertama otomatis, karena harga list-nya sudah harga portfolio di bawah lantai biaya
+pemilik. Kode promo yang dibagikan pemilik tetap berlaku di ID (keputusan 23 Des
+2026), sehingga kolom promo tampil di semua pasar. Penanda `data-market-promo`
+(badge founding di landing) tetap disembunyikan di ID.
 
 Sebelumnya founding dan promo bersifat aditif hingga 40%. Pada proyek booking
 Indonesia itu menghasilkan sekitar sepertiga upah minimum Kanagawa per jam;

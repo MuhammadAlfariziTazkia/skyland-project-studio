@@ -3,7 +3,8 @@ import { labels } from '../MarketLabels';
 import ServiceIllustration from '../illustrations/ServiceIllustration.astro';
 import { getDict } from '../../i18n';
 import { ROUTES, SERVICE_KEYS, servicePath } from '../../i18n/routes';
-import { entryOffer, currencyOf, formatShort, packageWorkdays, regionFor, startingPrice } from '../../lib/pricing';
+import { currencyOf, formatShort, packageWorkdays, regionFor } from '../../lib/pricing';
+import { entryOffer, startingPrice } from '../../lib/scope';
 import type { Locale } from '../../lib/schemas';
 
 interface Props { locale: Locale }

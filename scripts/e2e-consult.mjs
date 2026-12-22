@@ -1,4 +1,6 @@
 // Local-only. SKYLAND_FIXTURES=1 npm run dev -- --host 127.0.0.1 --port 4532
+// Walks the chat consultation with the dev fixtures (no OpenAI, no SMTP) and SENDS a local order.
+// Usage: node scripts/e2e-consult.mjs [base] [locale] [width]
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -6,6 +8,8 @@ import assert from 'node:assert/strict';
 const [base = 'http://127.0.0.1:4532', locale = 'id', width = '375'] = process.argv.slice(2);
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
 const route = { en: '/consult/', id: '/id/konsultasi/', ja: '/ja/sodan/' }[locale];
+// Indonesia is the market under test: its prices are fixed in the assertions below.
+const expected = { full: 2200000, noAdmin: 1000000 };
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROME_PATH ||
@@ -19,57 +23,95 @@ try {
   page.setDefaultTimeout(12000);
   await page.addInitScript((loc) => window.top === window && localStorage.setItem('skyland-lang', loc), locale);
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const shot = async (name) => {
-    await page.screenshot({ path: out + '/consult-' + locale + '-' + width + '-' + name + '.png' });
+    await page.screenshot({ path: `${out}/chat-${locale}-${width}-${name}.png`, fullPage: true });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' overflow');
   };
+  const total = async () => Number((await page.innerText('.inv-tot .big b')).replace(/\D/g, ''));
+  const composer = '.composer-bar textarea';
+
   await page.goto(base + route, { waitUntil: 'networkidle' });
   assert.equal(await page.locator('html').getAttribute('lang'), locale);
+  assert.equal(await page.locator('main.consult').getAttribute('data-fixture'), '1');
   await shot('start');
-  const begin = async (text) => {
-    assert.equal(await page.locator('main.consult').getAttribute('data-fixture'), '1');
-    await page.fill('#cs-desc', text);
-    const response = page.waitForResponse((r) => r.url() === base + '/api/plan');
-    await page.click('.composer button');
-    const result = await response;
-    assert.equal(result.headers()['x-skyland-fixture'], '1', 'Refusing to continue without local fixture');
-  };
-  const answer = async (i) => page.locator('.guide-options button').nth(i).click();
-  await begin({ en: 'Travel website', id: 'Website travel', ja: '旅行サイト' }[locale]);
-  await page.waitForSelector('.guide-options');
-  await shot('travel');
-  await answer(2);
-  await answer(1);
-  const amount = async () => Number((await page.innerText('.offer-total strong')).replace(/\D/g, ''));
-  assert.equal(await amount(), 1080000);
-  await shot('offer');
-  await page.click('.guide-actions button:last-child');
-  await page.waitForSelector('.alternative');
-  await page.click('.alternative button');
-  assert.equal(await amount(), 450000);
-  await page.click('.guide-actions .btn-primary');
-  await page.waitForSelector('.price-card');
-  assert.equal(Number((await page.innerText('.price-card .total')).replace(/\D/g, '')), 450000);
-  await shot('preview');
-  await page.click('.price-card .btn-primary');
-  assert.ok(await page.isDisabled('.order button[type=submit]'));
-  await page.check('.order .check-row input');
-  await page.click('.cs .order button[type=submit]');
-  await page.waitForSelector('[aria-invalid=true]');
-  await page.fill('.order input[autocomplete=name]', 'Test Client');
-  await page.fill('.order input[type=email]', 'client@example.com');
-  await page.fill('.order input[type=tel]', '+62 812 3456 7890');
-  await page.check('.order .check-row input');
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('skyland-consult-v2')).contact.whatsapp.length > 0);
+
+  // 1. A one-line brief.
+  await page.fill(composer, { en: 'Travel website', id: 'Website travel', ja: '旅行サイト' }[locale]);
+  const interview = page.waitForResponse((r) => r.url() === base + '/api/chat');
+  await page.keyboard.press('Enter');
+  assert.equal((await interview).headers()['x-skyland-fixture'], '1', 'Refusing to continue without local fixture');
+
+  // 2. Key questions, one at a time: an option, "choose for me", and an answer in the visitor's own words,
+  //    typed in the field that sits right under the options (the bottom composer is gone while a question is open).
+  await page.waitForSelector('.q');
+  assert.ok(await page.isVisible('.q .own textarea'), 'own-answer field visible without a click');
+  assert.equal(await page.locator(composer).count(), 0, 'no bottom composer during a question');
+  await shot('question');
+  const nth = (n) => page.waitForSelector(`.q-meta:text-matches("${n}")`);
+  await page.locator('.q .opt').nth(1).click(); // booking requests
+  await nth('2');
+  await page.locator('.q .q-alt .chip-btn').first().click(); // choose for me
+  await nth('3'); // the question that only appears for booking
+  await page.fill('.q .own textarea', { en: 'Bank transfer later', id: 'Transfer bank nanti saja', ja: 'あとで振込' }[locale]);
+  await page.click('.q .own .send');
+  await nth('4');
+  await page.locator('.q .opt').first().click(); // materials: all ready, so no content services
+  // The own-words answer makes the fixture follow-up ask one more question.
+  await page.waitForSelector('.q .q-text');
+  assert.match(await page.innerText('.chat-log'), { en: /one more thing/i, id: /satu hal lagi/i, ja: /もう1点/ }[locale]);
+  await page.locator('.q .opt').first().click();
+
+  // 3. Anything to add? → that's all. Then a style.
+  await page.waitForSelector('.chips .chip-btn.sel');
+  await page.click('.chips .chip-btn.sel');
+  await page.waitForSelector('.tcard');
+  await page.locator('.tcard').first().click();
+
+  // 4. The invoice: toggles move the total and pull dependents along. Promo codes are offered in every market.
+  await page.waitForSelector('.inv');
+  assert.ok(await page.isVisible('.inv .promo input'), 'promo code field visible');
+  if (locale === 'id') assert.equal(await total(), expected.full);
+  await shot('invoice');
+  const row = (name) => page.locator('.inv-row').filter({ has: page.locator('.inv-name', { hasText: name }) });
+  const adminRow = row({ en: 'Admin panel', id: 'Panel admin', ja: '管理画面' }[locale]);
+  await adminRow.locator('.switch').click();
+  await page.waitForSelector('.inv-note');
+  await page.waitForTimeout(500);
+  if (locale === 'id') assert.equal(await total(), expected.noAdmin);
+  await shot('toggled');
+  const bookingRow = row({ en: 'Booking request', id: 'permintaan booking', ja: '予約リクエスト' }[locale]);
+  await bookingRow.locator('.switch').click(); // switching booking back on brings the admin panel back
+  await page.waitForTimeout(500);
+  assert.equal(await adminRow.locator('.switch').getAttribute('aria-checked'), 'true');
+  if (locale === 'id') assert.equal(await total(), expected.full);
+
+  // 5. Optional sample design.
+  await page.click('.inv-actions .row .link:first-child');
+  await page.waitForSelector('.mock-wrap iframe');
+  await shot('mockup');
+
+  // 6. Contact, validation, consent never restored, order.
+  await page.click('.inv-actions .btn-primary');
+  await page.waitForSelector('.contact');
+  await page.click('.contact button[type=submit]');
+  await page.waitForSelector('.contact [aria-invalid=true]');
+  await page.fill('.contact input[autocomplete=name]', 'Test Client');
+  await page.fill('.contact input[type=email]', 'client@example.com');
+  await page.fill('.contact input[type=tel]', '+62 812 3456 7890');
+  await page.check('.contact .consent input');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('skyland-chat-v1')).contact.whatsapp.length > 0);
   await page.reload({ waitUntil: 'networkidle' });
-  assert.equal(await page.isChecked('.order .check-row input'), false);
-  await page.check('.order .check-row input');
+  await page.waitForSelector('.contact');
+  assert.equal(await page.isChecked('.contact .consent input'), false);
+  await page.check('.contact .consent input');
   await page.setExtraHTTPHeaders({ 'X-Require-Fixture': '1' });
   const response = page.waitForResponse((r) => r.url() === base + '/api/order');
-  await page.click('.order button[type=submit]');
+  await page.click('.contact button[type=submit]');
   const order = await (await response).json();
-  assert.equal(order.total, 450000, JSON.stringify(order));
-  await page.waitForSelector('.cs .done-step');
+  assert.ok(order.ok, JSON.stringify(order));
+  if (locale === 'id') assert.equal(order.total, expected.full, JSON.stringify(order));
+  await page.waitForSelector('.done-card');
   await shot('done');
   assert.deepEqual(errors, []);
   console.log(locale, width, order.status, order.total, 'OK');

@@ -9,7 +9,77 @@ Dokumen ini adalah baseline untuk agent berikutnya. Temuan di bawah tidak
 otomatis menjadi backlog yang disetujui pemilik dan belum diperbaiki dalam
 tugas penyusunan dokumentasi ini.
 
+## Pembaruan 23 Desember 2026 — chat v2: harga v3, pertanyaan tajam, jasa konten
+
+Atas masukan pemilik (harga terlalu murah, pertanyaan dangkal, invoice tanpa
+biaya jasa, UI kaku) — [D-32](DECISIONS.md), [rubrik v3](PRICING_RUBRIC.md),
+[handoff](handoffs/2026-12-23-chat-v2.md). Belum di-commit.
+
+- **Harga:** rubrik v3 (dasar 12 jam, tier lebih tinggi, `qty` halaman, anchor
+  `data_charts`/`guided_flow`/`offline_app`); katalog ID ikut Rp50.000/jam
+  sehingga halaman konsep ID turun ke skala yang sama (mis. Tegak Rp2,95–3,65
+  jt, Kurohane Rp6,05–6,9 jt). Kalibrasi diuji terhadap proyek acuan pemilik:
+  statis Rp1,1 jt, Cygest Rp3 jt, barbershop Rp4,3 jt, toko Rp5,3 jt.
+- **Jasa konten:** copywriting, aset visual, input konten, logo sederhana;
+  dihitung kode dari `rubric.services`, AI hanya memberi jumlah.
+- **Pertanyaan:** prompt berbasis tujuan + peta 8 dimensi + `unknowns`, ronde
+  lanjutan `mode: followup` (≤3 pertanyaan), gaya "Kak".
+- **Promo:** kolom kode tampil di semua pasar; ID tetap tanpa founding.
+- **UI:** kepala chat ala aplikasi pesan, gelembung pop-in, auto-scroll dengan
+  tombol "pesan baru", opsi sebagai gelembung balasan, kolom jawaban sendiri
+  inline, latar hangat.
+- Terverifikasi dengan fixture lokal: 198 test, `check`, `build`, e2e chat
+  ID 375/EN 1280/JA 390, `check-chat` tiga pasar, `audit-responsive` halaman
+  chat bersih.
+- Diuji dengan OpenAI nyata (`gpt-5.4-mini`, tanpa order/email): bimbel, barber,
+  produk + promosi; lihat [simulasi](PRICING_RUBRIC.md#simulasi-23-desember-2026-model-nyata-rubrik-v3).
+- Scope bertanda tangan yang tersimpan sebelum perubahan ini gagal verifikasi
+  (format kanonik berubah) dan harus disusun ulang.
+- Belum diuji: email sungguhan, deploy, perangkat fisik.
+
+## Pembaruan 23 Desember 2026 — experimental mode
+
+Tampilan kedua **Light ↔ Experimental** ditambahkan
+([D-31](DECISIONS.md#d-31--experimental-mode-tampilan-kedua-bukan-dark-mode)).
+Isinya: tema gelap seluruh situs, hero 3D "website terurai" yang menyatu saat
+scroll, horizon WebGL dengan fallback CSS, tilt/spotlight halus, ajakan sekali
+tampil, dan transisi lingkaran dari switch. Belum di-commit.
+
+Diverifikasi di Chrome desktop (headless) lewat `scripts/check-xp.mjs`:
+- 12 pemeriksaan lulus: tanpa flash, persistensi, ajakan sekali, reduced motion,
+  tanpa WebGL, kontras AA, dan nol overflow pada 8 halaman × 375/768/1440 ×
+  kedua mode;
+- `audit-responsive.mjs` bersih untuk mode Light;
+- unit test `tests/theme.test.ts`.
+
+**Belum diuji:** Safari/Firefox, perangkat iOS/Android fisik, dan rasa animasi
+di GPU lemah. Chat dengan fixture dilalui dalam mode xp sampai
+invoice (ID, 375 dan 1440) tanpa error atau overflow. Formulir kontak dan
+layar setelah order belum dilihat dalam mode xp.
+
+## Pembaruan 22 Desember 2026 — konsultasi chat dan rubrik harga per fitur
+
+Konsultan berlangkah dan paket pilot ID diganti chat: brief → pertanyaan kunci
+(AI freelancer) → "ada yang mau ditambahkan?" → gaya → rincian fitur modular
+(AI product manager) → invoice dinamis dengan toggle per fitur → kontak → order.
+Harga per fitur dihitung kode dari [rubrik](PRICING_RUBRIC.md) (ID Rp50.000/jam);
+AI hanya memberi anchor/driver. Halaman konsep dan "mulai dari" JP/GLOBAL masih
+memakai katalog ([D-30](DECISIONS.md)). Lihat
+[handoff](handoffs/2026-12-22-chat-konsultasi.md).
+
+- Terverifikasi dengan fixture lokal: 175 test, `check`, `build`, e2e chat
+  ID/EN/JA, tiga pasar, fallback AI gagal, `discuss`, serah-terima dua halaman
+  konsep (katalog dan template).
+- Diuji dengan OpenAI nyata (`gpt-5.4-mini`, tanpa order/email): 3 brief,
+  interview + scope ×3 per kasus, setelah itu rubrik direvisi ke v2. Lihat
+  [simulasi](PRICING_RUBRIC.md#simulasi-22-desember-2026-model-nyata).
+- **`gpt-5-mini` sudah tidak tersedia** (404 `model_not_found`). Konfigurasi
+  yang masih memakainya selalu jatuh ke pertanyaan fallback.
+- Belum diuji: email scope sungguhan, deploy.
+
 ## Pembaruan 20 Desember 2026 — konsultasi terpandu dan pilot ID
+
+> Diganti pada 22 Desember 2026 oleh konsultasi chat (lihat di atas).
 
 Alur baru menyajikan penawaran sebelum preview dan kontak. Tiga paket
 terbatas ID memakai aturan [pilot](DOMAIN_PRICING.md). Penawaran reguler

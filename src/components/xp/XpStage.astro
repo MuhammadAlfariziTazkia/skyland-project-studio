@@ -1,0 +1,98 @@
+---
+// Experimental mode hero: the hero screenshot taken apart into the three stages of building it —
+// wireframe, design, live — floating as an exploded stack that merges into one flat website on scroll.
+// Pure CSS 3D (crisp text, no library); src/scripts/xp-fx.ts drives --p (merge), --tx/--ty (pointer) and the
+// entrance. Hidden in Light mode. Both drawings use the screenshot's own 1440×900 grid so the three layers
+// line up exactly when they merge.
+import { Image } from 'astro:assets';
+import heroSiteEn from '../../assets/hero-site-en.png';
+import heroSiteId from '../../assets/hero-site-id.png';
+import heroSiteJa from '../../assets/hero-site-ja.png';
+import { xpStrings } from '../../i18n/xp';
+import type { Locale } from '../../lib/schemas';
+
+interface Props { locale: Locale; /** The hero screenshot's description, so the stage still names it in Experimental mode. */ label: string }
+const { locale, label } = Astro.props;
+const s = xpStrings[locale];
+const HERO: Record<Locale, ImageMetadata> = { en: heroSiteEn, id: heroSiteId, ja: heroSiteJa };
+// Same widths and sizes as Hero.astro, so the browser picks the very file the Light hero already loaded.
+const site = HERO[locale];
+const cols = Array.from({ length: 12 }, (_, i) => 96 + i * 104);
+---
+<div class="xp-stage" data-xp-stage role="img" aria-label={label}>
+  <div class="xp-rig" aria-hidden="true">
+    <div class="xp-layer" style="--i:0">
+      <div class="xp-sheet wire">
+        <svg viewBox="0 0 1440 900" preserveAspectRatio="none">
+          <g class="grid">{cols.map((x) => <rect x={x} y="0" width="80" height="900" />)}</g>
+          <g class="lines">
+            <rect x="96" y="25" width="34" height="34" rx="8" />
+            <rect x="146" y="32" width="76" height="20" rx="4" />
+            <path d="M468 42h62M566 42h70M672 42h56M764 42h44M845 42h58" />
+            <rect x="1152" y="18" width="192" height="48" rx="8" />
+            <path d="M0 83h1440" />
+            <path d="M96 233h28M134 233h302" />
+            <rect x="96" y="270" width="410" height="58" rx="4" />
+            <rect x="96" y="338" width="568" height="62" rx="4" />
+            <path d="M96 438h455M96 468h515M96 499h92" />
+            <rect x="96" y="548" width="243" height="48" rx="8" />
+            <rect x="353" y="548" width="171" height="48" rx="8" />
+            <circle cx="116" cy="657" r="20" /><circle cx="146" cy="657" r="20" /><circle cx="176" cy="657" r="20" /><circle cx="206" cy="657" r="20" />
+            <path d="M246 648h198M246 668h228" />
+            <rect x="803" y="148" width="541" height="560" rx="40" />
+            <path d="M803 148l541 560M1344 148L803 708" class="x" />
+            <rect x="1059" y="184" width="261" height="87" rx="18" />
+            <rect x="763" y="541" width="300" height="207" rx="18" />
+            <rect x="1153" y="570" width="199" height="58" rx="18" />
+            <path d="M0 808h1440" />
+            <path d="M96 855h136M369 855h54M558 855h84M778 855h70M985 855h114M1237 855h106" />
+          </g>
+          <g class="dims">
+            <path d="M96 222v-14M664 222v-14M96 215h568" />
+            <text x="380" y="204">568</text>
+          </g>
+        </svg>
+      </div>
+      <span class="xp-tag"><i>01</i><span>{s.layers[0]}</span></span>
+    </div>
+
+    <div class="xp-layer" style="--i:1">
+      <div class="xp-sheet design">
+        <svg viewBox="0 0 1440 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="xp-d-img" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#1d3a6e" /><stop offset=".6" stop-color="#3d5fd6" /><stop offset="1" stop-color="#8d7cf0" />
+            </linearGradient>
+          </defs>
+          <rect x="96" y="25" width="34" height="34" rx="8" fill="#3d6af2" />
+          <rect x="146" y="34" width="76" height="16" rx="4" fill="#dfe5f5" />
+          <g fill="#3a4466"><rect x="468" y="37" width="62" height="10" rx="5" /><rect x="566" y="37" width="70" height="10" rx="5" /><rect x="672" y="37" width="56" height="10" rx="5" /><rect x="764" y="37" width="44" height="10" rx="5" /><rect x="845" y="37" width="58" height="10" rx="5" /></g>
+          <rect x="1152" y="18" width="192" height="48" rx="8" fill="#e9edf7" />
+          <rect x="96" y="229" width="28" height="4" fill="#7cd4ff" /><rect x="134" y="226" width="302" height="12" rx="6" fill="#4a6a9a" />
+          <rect x="96" y="270" width="410" height="58" rx="8" fill="#e9edf7" />
+          <rect x="96" y="338" width="568" height="62" rx="8" fill="#5b8cff" />
+          <g fill="#465170"><rect x="96" y="430" width="455" height="14" rx="7" /><rect x="96" y="460" width="515" height="14" rx="7" /><rect x="96" y="491" width="92" height="14" rx="7" /></g>
+          <rect x="96" y="548" width="243" height="48" rx="8" fill="#3d6af2" />
+          <rect x="353" y="548" width="171" height="48" rx="8" fill="none" stroke="#5a6688" stroke-width="2" />
+          <g fill="#2a3456"><circle cx="116" cy="657" r="20" /><circle cx="146" cy="657" r="20" /><circle cx="176" cy="657" r="20" /><circle cx="206" cy="657" r="20" /></g>
+          <rect x="803" y="148" width="541" height="560" rx="40" fill="url(#xp-d-img)" />
+          <rect x="1059" y="184" width="261" height="87" rx="18" fill="#161e36" />
+          <rect x="763" y="541" width="300" height="207" rx="18" fill="#161e36" />
+          <g fill="#5b8cff" opacity=".55"><rect x="785" y="712" width="36" height="16" /><rect x="829" y="704" width="36" height="24" /><rect x="873" y="707" width="36" height="21" /><rect x="917" y="697" width="36" height="31" /><rect x="961" y="690" width="36" height="38" /></g>
+          <rect x="1005" y="672" width="36" height="56" fill="#7cd4ff" />
+          <rect x="1153" y="570" width="199" height="58" rx="18" fill="#161e36" />
+          <g fill="#2a3456"><rect x="96" y="847" width="136" height="16" rx="8" /><rect x="369" y="847" width="54" height="16" rx="8" /><rect x="558" y="847" width="84" height="16" rx="8" /><rect x="778" y="847" width="70" height="16" rx="8" /><rect x="985" y="847" width="114" height="16" rx="8" /><rect x="1237" y="847" width="106" height="16" rx="8" /></g>
+        </svg>
+      </div>
+      <span class="xp-tag"><i>02</i><span>{s.layers[1]}</span></span>
+    </div>
+
+    <div class="xp-layer" style="--i:2">
+      <div class="xp-sheet live">
+        <Image src={site} alt="" widths={[480, 720, 960]} sizes="(min-width: 1024px) 540px, 92vw" loading="lazy" />
+        <span class="xp-scan"></span>
+      </div>
+      <span class="xp-tag"><i>03</i><span>{s.layers[2]}</span></span>
+    </div>
+  </div>
+</div>

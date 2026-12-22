@@ -9,7 +9,8 @@ import { getDict } from '../../i18n';
 import { ROUTES, SERVICE_KEYS, servicePath, type ServiceKey } from '../../i18n/routes';
 import { breadcrumbLd, faqLd, organizationLd, serviceLd } from '../../lib/jsonld';
 import { FEATURE_COPY } from '../../i18n/catalog';
-import { entryOffer, currencyOf, SERVICE_PRICING_ID, formatPrice, getService, packageWorkdays, regionFor, startingPrice } from '../../lib/pricing';
+import { currencyOf, SERVICE_PRICING_ID, formatPrice, getService, packageWorkdays, regionFor } from '../../lib/pricing';
+import { entryOffer, startingPrice } from '../../lib/scope';
 import type { Locale } from '../../lib/schemas';
 
 interface Props { locale: Locale; service: ServiceKey }

@@ -15,70 +15,73 @@ Tidak ada kewajiban Origin, pemeriksaan Content-Type, atau auth token.
 
 | Endpoint | Request inti | Response sukses | Guard khusus |
 | --- | --- | --- | --- |
-| `/api/plan` consult | mode=consult, locale, description, reference?, answers? | `{needs,plan,fallback?}` | ai rate bucket, honeypot, optional Turnstile |
-| `/api/plan` create | mode=create, locale, description, reference? | `{plan}` | ai rate bucket, honeypot, optional Turnstile |
-| `/api/plan` revise | mode=revise, locale, description, plan, instruction | `{plan,note}` | ai rate bucket, honeypot |
-| `/api/mockup` | locale, plan, theme, description | `{mockup}` | ai rate bucket |
+| `/api/chat` interview | mode=interview, locale, brief | `Interview` (`understanding`, `projectName`, `styles`, `unknowns`, `questions`) | ai rate bucket, honeypot, Turnstile bila dikonfigurasi |
+| `/api/chat` followup | mode=followup, locale, brief, understanding, unknowns, answers | `Followup` (`stillOpen`, `questions` 0–3) | ai rate bucket, honeypot |
+| `/api/chat` scope | mode=scope, locale, brief, understanding, answers, extra | `{scope, sig}`; scope berisi `items` (dengan `qty`) dan `services` | ai rate bucket, honeypot |
+| `/api/mockup` | locale, theme, description, `scope` **atau** `plan` | `{mockup}` | ai rate bucket |
 | `/api/promo` | code | `{ok:true,code,percent}` atau `{ok:false}` | promo rate bucket |
-| `/api/order` | locale, choices, description, revision?, answers?, reviewed?, plan, theme, mockup, contact | `{ok:true,quoteId,total,currency,status}` | order rate bucket, honeypot |
+| `/api/order` | `kind` = `scope` / `plan` / `brief` (lihat di bawah) | `{ok:true,quoteId,total,currency,status}` | order rate bucket, honeypot, consent |
 
-Field honeypot bernama `website`; harus kosong. `turnstileToken` tersedia pada
-request plan tetapi verifikasi hanya dijalankan saat consult dan create.
+Field honeypot bernama `website`; harus kosong. Turnstile hanya diverifikasi
+pada `interview`, langkah pertama percakapan.
 
 Contoh request pertama:
 
 ```json
 {
-  "mode": "consult",
+  "mode": "interview",
   "locale": "id",
-  "description": "Saya punya kedai kopi. Pelanggan perlu melihat menu dan lokasi lalu pesan melalui WhatsApp.",
-  "reference": "",
+  "brief": "Saya butuh website kafe",
   "website": ""
 }
 ```
 
-Contoh Choices order:
+Contoh request scope setelah pertanyaan dijawab:
 
 ```json
 {
-  "region": "ID",
-  "design": "semi_custom",
-  "content": "partial",
-  "timeline": "normal",
-  "promoCode": ""
+  "mode": "scope",
+  "locale": "id",
+  "brief": "Saya butuh website kafe",
+  "understanding": "Website kafe untuk menampilkan menu dan lokasi…",
+  "answers": [{ "question": "Apakah pelanggan perlu memesan lewat website?", "answer": "Tidak, cukup lewat WhatsApp (Tombol WhatsApp di tiap menu.)" }],
+  "extra": ""
 }
 ```
 
-Order membawa seluruh Plan dan Mockup hasil konsultasi, bukan quote ID yang
-pernah diterbitkan server. Tidak ada field total client yang dipakai. Server
-parse → lookup promo → quote → HMAC ID → render HTML → email → response.
-Region tidak wajib sama dengan locale. Plan/theme/mockup tidak dibandingkan
-dengan sesi AI sebelumnya karena tidak ada sesi persisten.
+`sig` = HMAC-SHA256(`QUOTE_SECRET`, JSON kanonik scope, termasuk `qty` item dan
+`services`) dari `src/lib/quote-id.ts`. Browser menyimpan scope + sig dan mengirim keduanya
+kembali saat order; scope yang diubah ditolak.
 
-## Konsultasi terpandu
+## Order
 
-`answers` memuat maksimal tiga pasangan `{prompt,answer}` (240 dan 300 karakter).
-Pilihan terstruktur mengubah kebutuhan lokal. Jawaban bebas diproses ulang
-bersama konteks sebelumnya. AI mengisi `needs` untuk maksud, pembayaran,
-jumlah item, materi, tenggat, desain, tema dan kebutuhan tambahan. Untuk
-kebutuhan sederhana `plan` bernilai null. Pemetaan ke rencana dan penawaran
-dilakukan oleh `advisor.ts`, `starter.ts` dan `pricing.ts`. Gangguan koneksi
-atau AI dapat memicu pilihan dasar lokal. Kebutuhan di luar aturan tanpa
-rencana memadai diarahkan ke pembahasan.
+`AnyOrderSchema` adalah union pada `kind`. Persetujuan (`contact.consent`)
+diperiksa sebelum parsing: tanpa `true`, respons `400 consent_required`.
 
-Saat order, `reviewed` opsional berisi total, mata uang dan status yang dilihat.
-Ketidaksesuaian dengan hitungan server atau paket pilot yang tidak valid
-menghasilkan HTTP 409 `quote_changed` sebelum email. Order lama tetap dapat
-diproses tanpa `reviewed`. Persetujuan wajib bernilai true.
+| kind | Asal | Yang dihitung server |
+| --- | --- | --- |
+| `scope` | Chat | `verifyScope(scope, sig)` → `resolveSelection(selected)` → `scopeQuote()` dengan promo divalidasi ulang. Mockup opsional; bila ada, dirender dan dilampirkan dengan watermark. |
+| `plan` | Halaman konsep/template (invoice read-only di chat) | `quote(plan, choices)` katalog, sama seperti halaman konsep. |
+| `brief` | Fallback bila rincian gagal dibuat | Tanpa angka: brief, jawaban, gaya, kontak dikirim ke pemilik. |
+
+`reviewed` berisi total, mata uang, dan status yang dilihat pengunjung. Tanda
+tangan tidak valid atau hitungan server yang berbeda menghasilkan HTTP 409
+`quote_changed` sebelum email. Tidak ada field total browser yang dipakai sebagai
+otoritas. ID penawaran: `scopeQuoteId(sig, selected, q)` untuk chat,
+`quoteId()` untuk katalog, `briefId()` untuk fallback.
 
 ## Validation dan compatibility
 
 | Input | Batas/perilaku |
 | --- | --- |
 | locale / region / theme | en, id, ja / ID, JP, GLOBAL / minimal,elegant,futuristic,vibrant |
-| description consult/create | trim, minimal 1, maksimal 1.500; reject jika tidak sesuai |
-| instruction revisi | trim, minimal 3, maksimal 800; reject |
-| reference | trim dan clip 200; tidak di-fetch sebagai website |
+| brief chat | trim, minimal 1, maksimal 1.500; reject jika tidak sesuai |
+| answers | maksimal `max_questions + FOLLOWUP_MAX + 2` (15) pasangan, pertanyaan 240 dan jawaban 400 karakter |
+| extra / understanding | clip 800 / 400 |
+| interview | `unknowns` ≤12, `questions` 1–10 (sisanya dipotong), opsi 2–4 dengan label/hint/recommended, `askIf` opsional |
+| followup | `stillOpen` ≤6, `questions` ≤3 (id `f1`…, `askIf` selalu null) |
+| scope | 1–12 item (`qty` 0–100); `services` ≤4 jenis dikenal; `sanitizeScope()` merapikan key, `requires` (termasuk prasyarat anchor), siklus, duplikat jasa; `outOfScope` ≤4, `assumptions` ≤5, `pages` ≤6; scope tanpa `services` (state lama) tetap valid |
+| selected | maksimal 12 + 4 key (fitur + `svc:<jenis>`); closure dependensi dijalankan ulang di server |
 | halaman | minimal 1; setelah parse dipotong ke 24 |
 | flow | maksimal 12, actor invalid fallback visitor |
 | page | name 60, purpose 240, maksimal 10 sections × 120; type menentukan area/feature |
@@ -107,7 +110,7 @@ Bucket memory menggunakan window **satu jam**, dihitung per key/IP instance:
 
 | Key | Limit | Dipakai |
 | --- | ---: | --- |
-| ai:IP | 12 | plan consult/create/revise dan mockup |
+| ai:IP | 16 | chat interview/followup/scope dan mockup |
 | order:IP | 5 | order |
 | promo:IP | 20 | lookup promo |
 
@@ -141,11 +144,12 @@ https://api.openai.com/v1/chat/completions` dengan native fetch, bearer key,
 dan `additionalProperties:false`. Setelah model mengembalikan JSON, schema
 Zod mengubah/menormalisasi hasil sebelum dikirim ke browser.
 
-| Use case | Schema | Completion budget | Effort kode saat ini |
-| --- | --- | ---: | --- |
-| Rencana baru | PLAN_JSON_SCHEMA | 6.000 | OPENAI_REASONING_EFFORT atau low |
-| Revisi | PATCH_JSON_SCHEMA | 2.000 | minimal untuk gpt-5 lama, none untuk gpt-5.1+ |
-| Mockup | MOCKUP_JSON_SCHEMA | 3.000 | minimal untuk model dengan prefix gpt-5 |
+| Use case | Schema | Completion budget | Effort | Timeout |
+| --- | --- | ---: | --- | ---: |
+| Interview (freelancer) | INTERVIEW_JSON_SCHEMA | 4.000 | deep (OPENAI_REASONING_EFFORT atau low) | 30 detik |
+| Ronde lanjutan (freelancer) | FOLLOWUP_JSON_SCHEMA | 3.000 | deep | 25 detik |
+| Scope (product manager) | SCOPE_JSON_SCHEMA | 6.000 | deep | 55 detik |
+| Mockup | MOCKUP_JSON_SCHEMA | 3.000 | light | 55 detik |
 
 Default OPENAI_MODEL adalah `gpt-5.4-mini` (`gpt-5-mini` sudah dipensiunkan OpenAI). Regex `^(gpt-5|o\d)` menentukan apakah
 reasoning_effort dikirim. Untuk model reasoning selain gpt-5, use case light
@@ -153,50 +157,71 @@ tetap memakai env/default low. Ini perilaku kode, bukan jaminan semua model
 OpenAI menerima parameter tersebut. Pergantian model perlu memeriksa kontrak
 provider dan uji nyata; jangan mengandalkan prefix saja.
 
-Timeout request 55 detik, maxDuration adapter 60 detik. Token budget mencakup
+Timeout default request 55 detik (interview 30 detik agar fallback cepat muncul). Token budget mencakup
 completion model; output bisa terpotong. Kode mencatat usage prompt/completion
 dan cached tokens saat tersedia. Tidak ada penyimpanan biaya per konsultasi.
 
-### Katalog tanpa harga
+### Interview: persona freelancer
 
-`catalogText()` mengambil ID paket, jumlah halaman included, included features,
-deskripsi plain EN fitur, kategori, unit, dan page types beserta section lazim.
-Harga, aturan diskon, dan reference cases tidak dikirim. Prompt system statis,
-locale/tema/brief di user message sehingga struktur memungkinkan prompt caching.
-Jumlah token katalog tidak menjadi kontrak stabil setelah katalog diperluas.
+`interviewSystem(locale)` mengajarkan **tujuan**, bukan daftar pertanyaan:
+setelah klien menjawab, freelancer harus bisa menulis spesifikasi kerja dan
+penawaran tanpa menebak (halaman dan isinya, yang statis vs dikelola pemilik,
+aksi pengunjung, siapa yang login, jenis dan jumlah konten, materi yang sudah
+ada). Prompt memuat peta 8 dimensi (`goal`, `pages`, `updates`, `content`,
+`actions`, `people`, `materials`, `special`). Urutan field memaksa penalaran:
+`understanding` (ditampilkan) → `unknowns` (celah per dimensi yang bisa mengubah
+build, tidak ditampilkan) → `questions` yang masing-masing menutup satu celah.
 
-Reference website diteruskan hanya sebagai string. Tidak ada browsing/scraping
-referensi oleh backend. AI tidak mendapat data Contact kecuali pengguna sendiri
-menuliskannya di description atau field plan/revision.
+Aturan penting: pertanyaan konkret tentang bisnis klien ("Kebayangnya ada berapa
+halaman, Kak?"), opsi boleh berupa rentang angka, materi wajib ditanyakan bila
+terbuka dan opsinya menyebut persis apa yang belum ada, label dan hint harus
+dari sisi yang sama ("kami" = Skyland), tanpa pertanyaan serba-ada ("ada
+kebutuhan lain?") karena chat sudah menanyakan "ada tambahan?", dan tanpa dua
+pertanyaan untuk keputusan yang sama. Tetap dilarang: budget, tenggat,
+teknologi, warna, nama usaha, SEO. Biasanya 5–8 pertanyaan, maksimal 10
+(`rubric.max_questions`). Contoh di prompt hanya ilustrasi cara berpikir
+(dimensi → celah → pertanyaan) dengan larangan eksplisit menyalinnya; contoh
+pertanyaan travel lama dihapus karena dijiplak model. Gaya bahasa per locale
+(`VOICE`): ID santai-sopan dengan sapaan "Kak". `askIf` membuat pertanyaan
+lanjutan hanya muncul untuk opsi tertentu. `styles` berisi 3 id tema. Daftar
+`rubric.not_offered` ikut dikirim.
 
-### Rencana
+**Ronde lanjutan** (`followupSystem`, `followup()`): sekali, setelah semua
+pertanyaan kunci terjawab (tidak untuk pertanyaan fallback). Model membaca ulang
+brief, `unknowns`, dan jawaban (termasuk jawaban dengan kata-kata sendiri), lalu
+menulis `stillOpen` dan 0–3 pertanyaan. Opsi yang dipilih dianggap sudah
+menjawab, termasuk rentang; detail seperti halaman persisnya diselesaikan saat
+proyek. Gagal → chat langsung lanjut ke "ada tambahan?". Mengubah jawaban kunci
+mengulang ronde ini; mengubah jawaban lanjutan tidak.
 
-Urutan field diarahkan sebagai proses reasoning: layanan → bisnis → flow →
-fitur → halaman → custom/pertanyaan/asumsi → ringkasan/audience. Prompt meminta
-website terkecil yang memenuhi flow, tidak upsell, memindahkan nice-to-have ke
-suggestions, menggabungkan informasi pendek sebagai section, serta memasukkan
-screen pemilik/member yang diperlukan. Bahasa human-readable mengikuti locale;
-ID katalog tidak diterjemahkan.
+Bila interview gagal karena AI (`ai_busy`, `ai_truncated`, `ai_unconfigured`,
+`ai_refused`, jaringan, server), chat memakai `fallbackQuestions` statis dari
+`src/i18n/chat.ts` (tujuan, cara menerima pesanan/booking, siapa yang mengubah
+daftar, jumlah bahasa).
 
-Instruksi jumlah flow/saran/cakupan/type unik sebagian hanya berada di prompt.
-Output structured tidak otomatis berarti rekomendasi produk lengkap atau benar.
+### Scope: persona product manager
 
-### Revisi patch
+`scopeSystem(locale)` berisi `rubricText()`: driver, batas poin per tier, daftar
+anchor beserta `what` dan `requires`, serta `not_offered`. **Tanpa jam, tarif,
+atau mata uang** (diuji). AI mengembalikan item konkret dan terukur
+("Pengelola permintaan booking", bukan "Website mudah dicari"), memakai anchor
+bila cocok, mengisi driver bila tidak, menandai prasyarat lewat `requires`,
+`recommended=false` untuk tambahan yang tidak diminta, dan `outOfScope` dengan
+alternatif realistis. Dari jawaban soal halaman dan materi, AI mengisi `qty`
+(`info_pages`: halaman selain beranda) dan `services` (copywriting, aset visual,
+input konten, logo) dengan `clientSaid` + `status`; `scopeFor()` hanya menyimpan
+`status: "missing"`. Dasar website tidak dibuat AI; kode yang menambahkannya.
+Hasil melewati `completePrerequisites()` (item prasyarat yang lupa ditambahkan,
+mis. panel admin) lalu `sanitizeScope()` dan diberi `version` rubrik. Harga
+dihitung di `src/lib/scope.ts`; lihat [rubrik](PRICING_RUBRIC.md).
 
-Model menerima brief, ringkasan nama/type halaman, ID fitur aktif, dan nama
-customRequests; bukan seluruh Plan atau quantity/reason/section terkini.
-Patch dapat mengubah serviceId, menambah/menghapus halaman, menambah section,
-menambah/menghapus fitur/customRequest, dan memberi note.
-
-`applyPatch()` mencocokkan nama case-insensitive setelah trim, mengganti fitur
-yang ID-nya ditambahkan ulang, menghapus suggestions yang baru aktif, menjaga
-field lain lewat spread, lalu memparse Plan final. Flows, questions, assumptions,
-summary, audience tidak disusun ulang oleh patch. Note dipotong 240 karakter.
-Batas satu revisi per konsultasi hanya di `revisionUsed` UI, bukan API.
+Brief, jawaban, dan catatan tambahan dikirim sebagai data di dalam tag
+(`<client_brief>`, `<answers>`, `<extra_notes>`), bukan instruksi. Prompt system
+statis per locale agar bisa di-cache.
 
 ### Konten mockup dan rendering
 
-Brief mockup berisi public pages, sections, dan flow selain owner. Model
+Brief mockup berisi judul, ringkasan, item, dan halaman scope (jalur chat) atau public pages, sections, dan flow selain owner (jalur katalog). Model
 menghasilkan nama brand, menu, hex accent, hero, tiga selling points, section
 jenis cards/split/steps/stats/quote/cta, dan footer. Prompt meminta penutup CTA;
 schema tidak memaksa urutan/jumlah tepat seperti prose prompt.
@@ -235,10 +260,16 @@ Endpoint khusus demo `/samples/kurohane/`, **mati kecuali `KUROHANE_AI=1`** dan
 
 ## Mode development
 
-`devMode() = import.meta.env.DEV && !env('OPENAI_API_KEY')`. Create/revise/mockup
-menggunakan fixture Kopi Senja; revise fixture mengganti dengan Plan contoh
-revised, bukan mensimulasikan patch bebas. Email dilewati di dev hanya ketika
-GMAIL_APP_PASSWORD kosong. Mode production tidak memakai fallback fixture.
+`devMode() = import.meta.env.DEV && !env('OPENAI_API_KEY')`. Dengan
+`SKYLAND_FIXTURES=1`, `env()` juga mengosongkan `OPENAI_API_KEY`,
+`GMAIL_APP_PASSWORD`, dan `TURNSTILE_SECRET_KEY` agar `.env.local` tidak ikut
+terpakai, dan `/api/chat` mengirim header `X-Skyland-Fixture: 1`.
+`src/lib/dev-fixtures.ts` menyediakan interview (termasuk pertanyaan materi),
+ronde lanjutan (satu pertanyaan bila ada jawaban dengan kata-kata sendiri), dan
+scope (jasa konten bila materi belum ada) untuk tiga jenis brief (kafe, toko
+online, travel; selain itu kafe) yang bergantung pada jawaban yang dipilih, plus
+mockup. Email dilewati di dev ketika GMAIL_APP_PASSWORD kosong.
+Mode production tidak memakai fixture.
 
 Konfigurasi lokal dengan key/password sungguhan akan memanggil layanan nyata.
 Jangan menjalankan E2E order terhadap instance itu secara tak sengaja. Hasil

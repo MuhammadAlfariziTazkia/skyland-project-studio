@@ -5,34 +5,377 @@
     "last_updated": "2026-10-10",
     "positioning": "Freelancer tahap awal (belum ada portfolio proyek riil). Harga di bawah pembanding vendor nyata per pasar; scope v1 dibatasi eksplisit agar jamnya jujur.",
     "calibration": "Lihat docs/PRICING_RESEARCH_01_MARKET.md (scope v1 + fee tiga pasar) dan docs/PRICING_RESEARCH_05_COMMERCIAL.md (kebijakan komersial).",
-    "note": "LLM tidak pernah melihat atau membuat harga. Ia hanya memilih id yang dihitung src/lib/pricing.ts."
+    "note": "LLM tidak pernah melihat atau membuat harga. Katalog: ia memilih id yang dihitung src/lib/pricing.ts. Chat: ia mengisi driver/anchor yang dihitung src/lib/scope.ts dari rubric."
   },
-  "pilot": {
-    "enabled": true,
-    "version": 1,
-    "cost_per_hour": 35000,
-    "reserve_percent": 20,
-    "target_percent": 90,
-    "round_to": 10000,
-    "packages": {
-      "profile": { "benchmark": 350000, "est_hours": 7, "max_items": 0, "includes": ["whatsapp_button"] },
-      "wa": { "benchmark": 500000, "est_hours": 10, "max_items": 10, "includes": ["whatsapp_button", "product_catalog"] },
-      "manual": { "benchmark": 1200000, "est_hours": 23, "max_items": 10, "includes": ["whatsapp_button", "product_catalog", "contact_form", "cms_admin"] }
-    }
+  "rubric": {
+    "version": 3,
+    "note": "Jalur chat. AI hanya mengisi driver kompleksitas, memilih anchor, dan menghitung kuantitas (halaman, gambar, item) per fitur dan jasa; src/lib/scope.ts mengubahnya menjadi jam dan harga. Lihat docs/PRICING_RUBRIC.md.",
+    "hourly_rate": {
+      "ID": 50000,
+      "JP": 3150,
+      "GLOBAL": 27
+    },
+    "rate_note": "ID Rp50.000/jam, sama dengan katalog ID. JP dan GLOBAL sama dengan katalog.",
+    "foundation_hours": 12,
+    "hours_per_day": 6,
+    "points": {
+      "screens": 1,
+      "dataTypes": 2,
+      "roles": 2,
+      "workflow": 3,
+      "external": 4,
+      "rules": 1
+    },
+    "tiers": [
+      {
+        "id": "xs",
+        "max_points": 1,
+        "hours": 1
+      },
+      {
+        "id": "s",
+        "max_points": 3,
+        "hours": 4
+      },
+      {
+        "id": "m",
+        "max_points": 6,
+        "hours": 12
+      },
+      {
+        "id": "l",
+        "max_points": 10,
+        "hours": 28
+      },
+      {
+        "id": "xl",
+        "max_points": 15,
+        "hours": 36
+      }
+    ],
+    "max_items": 12,
+    "max_questions": 10,
+    "anchors": [
+      {
+        "id": "whatsapp_click",
+        "tier": "xs",
+        "requires": [],
+        "what": "WhatsApp button that opens a chat with a prefilled message"
+      },
+      {
+        "id": "map_embed",
+        "tier": "xs",
+        "requires": [],
+        "what": "Location map embedded on a page"
+      },
+      {
+        "id": "social_links",
+        "tier": "xs",
+        "requires": [],
+        "what": "Links to social media profiles, or one embedded feed"
+      },
+      {
+        "id": "data_export",
+        "tier": "xs",
+        "requires": [
+          "admin_panel"
+        ],
+        "what": "Owner downloads stored data as a spreadsheet file"
+      },
+      {
+        "id": "info_pages",
+        "tier": "s",
+        "requires": [],
+        "what": "Static information pages written once, e.g. home sections, about, services described in text, area served, contact. qty = number of information pages besides the homepage; the first 5 are included",
+        "unit": {
+          "included": 5,
+          "per_unit_hours": 1.5,
+          "max": 25,
+          "noun": "page"
+        }
+      },
+      {
+        "id": "static_list",
+        "tier": "s",
+        "requires": [],
+        "what": "A fixed list of up to 15 items (menu, packages, products) each with a photo and price, updated by Skyland on request, no admin panel. A list of services described only in text belongs in info_pages",
+        "repeatable": true
+      },
+      {
+        "id": "gallery",
+        "tier": "s",
+        "requires": [],
+        "what": "Photo gallery with full-screen view"
+      },
+      {
+        "id": "contact_form",
+        "tier": "s",
+        "requires": [],
+        "what": "Contact form that emails the owner, with spam protection"
+      },
+      {
+        "id": "email_notifications",
+        "tier": "s",
+        "requires": [],
+        "what": "Automatic emails to the customer and owner when a request or order comes in"
+      },
+      {
+        "id": "search_filter",
+        "tier": "s",
+        "requires": [],
+        "what": "Search and category filter over a list the site already has"
+      },
+      {
+        "id": "offline_app",
+        "tier": "s",
+        "requires": [],
+        "what": "Works offline and can be installed on a phone or tablet home screen like an app"
+      },
+      {
+        "id": "discount_codes",
+        "tier": "s",
+        "requires": [
+          "cart_checkout"
+        ],
+        "what": "Discount codes the owner creates and customers enter at checkout"
+      },
+      {
+        "id": "shipping_flat",
+        "tier": "s",
+        "requires": [
+          "cart_checkout"
+        ],
+        "what": "Flat or per-zone shipping cost set by the owner"
+      },
+      {
+        "id": "admin_panel",
+        "tier": "m",
+        "requires": [],
+        "what": "Owner login and admin panel shell for one owner account; every owner-managed feature builds on it"
+      },
+      {
+        "id": "managed_list",
+        "tier": "m",
+        "requires": [
+          "admin_panel"
+        ],
+        "what": "One type of content the owner manages (products, menu, tour packages, rooms, property listings): add, edit, hide items with photos, plus list and detail pages. No per-user access or progress; lessons that members work through are course_lessons",
+        "repeatable": true
+      },
+      {
+        "id": "blog",
+        "tier": "m",
+        "requires": [
+          "admin_panel"
+        ],
+        "what": "Articles or news with list and detail pages, written by the owner"
+      },
+      {
+        "id": "booking_request",
+        "tier": "m",
+        "requires": [
+          "admin_panel"
+        ],
+        "what": "Request form (date, people, contact) that is saved; the owner sees the list and accepts or declines; the customer gets a request number"
+      },
+      {
+        "id": "multilanguage",
+        "tier": "m",
+        "requires": [],
+        "what": "One extra language with a language switcher; the client supplies or approves the translation"
+      },
+      {
+        "id": "reports_basic",
+        "tier": "m",
+        "requires": [
+          "admin_panel"
+        ],
+        "what": "Simple summary page for the owner: counts and totals per period"
+      },
+      {
+        "id": "data_charts",
+        "tier": "m",
+        "requires": [],
+        "what": "Charts or data visuals (bar, line, comparison) drawn from data the site holds, readable on mobile"
+      },
+      {
+        "id": "guided_flow",
+        "tier": "m",
+        "requires": [],
+        "what": "An interactive step-by-step flow inside the site: visitors answer or pick in several steps and get a matching result, profile or recommendation, without accounts"
+      },
+      {
+        "id": "cart_checkout",
+        "tier": "l",
+        "requires": [
+          "admin_panel"
+        ],
+        "what": "Shopping cart, checkout form, saved orders and an owner order list with status"
+      },
+      {
+        "id": "payment_gateway",
+        "tier": "l",
+        "requires": [],
+        "external": true,
+        "what": "Online payment through one provider (Midtrans, Xendit, Stripe or similar) with paid, failed and expired states"
+      },
+      {
+        "id": "booking_slots",
+        "tier": "xl",
+        "requires": [
+          "admin_panel"
+        ],
+        "what": "Automatic availability: customers pick an open date or slot, capacity goes down, double booking is prevented"
+      },
+      {
+        "id": "member_login",
+        "tier": "m",
+        "requires": [],
+        "what": "Customer accounts: sign up, log in, reset password and a 'my account' page"
+      },
+      {
+        "id": "quiz",
+        "tier": "m",
+        "requires": [
+          "course_lessons"
+        ],
+        "what": "Multiple-choice quizzes with automatic scoring"
+      },
+      {
+        "id": "course_lessons",
+        "tier": "xl",
+        "requires": [
+          "member_login",
+          "admin_panel"
+        ],
+        "what": "Online course: lessons (embedded video or text), grouped into classes or modules, that members open after logging in, with progress per student; the owner adds and orders classes and lessons in the admin panel. Grouping and progress are part of this item"
+      },
+      {
+        "id": "multi_staff_schedule",
+        "tier": "xl",
+        "requires": [
+          "booking_slots"
+        ],
+        "what": "Separate schedules and availability per staff member"
+      }
+    ],
+    "not_offered": [
+      {
+        "id": "native_app",
+        "what": "Native mobile apps for the App Store or Google Play"
+      },
+      {
+        "id": "marketplace",
+        "what": "Multi-seller marketplaces with seller payouts or commissions"
+      },
+      {
+        "id": "wallet",
+        "what": "Stored balance, deposits, wallets or top-ups"
+      },
+      {
+        "id": "finance",
+        "what": "Lending, investment, crypto or other regulated money products"
+      },
+      {
+        "id": "kyc",
+        "what": "Identity verification (KYC) of users"
+      },
+      {
+        "id": "live_bidding",
+        "what": "Live or real-time bidding and auctions"
+      },
+      {
+        "id": "external_inventory",
+        "what": "Live availability synced with airlines, hotels or travel platforms (Traveloka, Booking.com, Airbnb)"
+      },
+      {
+        "id": "erp",
+        "what": "Integration with ERP, accounting or cashier (POS) systems"
+      },
+      {
+        "id": "wa_api",
+        "what": "WhatsApp Business API messaging or chatbots on WhatsApp"
+      },
+      {
+        "id": "streaming",
+        "what": "Video streaming with DRM or live streaming platforms"
+      },
+      {
+        "id": "realtime_chat",
+        "what": "Real-time chat between users of the site"
+      },
+      {
+        "id": "health_records",
+        "what": "Medical records, prescriptions or pharmacy sales"
+      }
+    ],
+    "entry": {
+      "profile": [
+        "info_pages",
+        "whatsapp_click"
+      ],
+      "wa": [
+        "info_pages",
+        "static_list",
+        "whatsapp_click"
+      ],
+      "manual": [
+        "info_pages",
+        "admin_panel",
+        "booking_request"
+      ]
+    },
+    "repeatable_note": "Anchor tanpa repeatable dihitung sekali per scope: duplikat digabung ke item pertama oleh sanitizeScope(). Hanya daftar konten (managed_list, static_list) yang boleh muncul lebih dari sekali, satu per jenis data.",
+    "services": [
+      {
+        "id": "copywriting",
+        "unit_size": 1,
+        "hours_per_unit": 1.5,
+        "max_qty": 30,
+        "noun": "page",
+        "what": "We write the website texts. qty = pages that need texts (homepage counts as one)"
+      },
+      {
+        "id": "visual_assets",
+        "unit_size": 5,
+        "hours_per_unit": 2,
+        "max_qty": 60,
+        "noun": "image",
+        "what": "We create or curate photos and illustrations (AI-generated or licensed stock), edited to the style. qty = images needed"
+      },
+      {
+        "id": "content_entry",
+        "unit_size": 20,
+        "hours_per_unit": 2,
+        "max_qty": 500,
+        "noun": "item",
+        "what": "We enter the client's products or items (name, photo, price, description) into the website. qty = number of items"
+      },
+      {
+        "id": "simple_logo",
+        "unit_size": 1,
+        "hours_per_unit": 3,
+        "max_qty": 1,
+        "noun": "logo",
+        "what": "A simple text-based logo in the chosen style, for a client without one. qty = 1"
+      }
+    ],
+    "services_note": "Jasa konten ditagih per unit: unit = ceil(qty / unit_size), jam = unit x hours_per_unit. AI hanya mengisi qty dari jawaban klien; kode yang menghitung harga.",
+    "unit_note": "Anchor dengan unit memakai qty item: jam = jam tier + max(0, qty - included) x per_unit_hours, qty dibatasi max."
   },
   "pricing_basis": {
     "formula": "Harga paket = est_hours x hourly_rate[region] dibulatkan ke regions[].round_to, sehingga paket yang pas tidak memunculkan baris pembulatan. Harga fitur dan halaman tambahan dibulatkan ke regions[].catalog_round yang lebih halus. Keduanya diuji sebagai invariant di tests/pricing.test.ts.",
     "hourly_rate": {
-      "ID": 93000,
+      "ID": 50000,
       "JP": 3150,
       "GLOBAL": 27
     },
-    "rate_note": "Tarif per pasar, bukan hasil konversi kurs. ID berada di bawah lantai biaya pemilik dan merupakan subsidi portfolio yang disengaja; JP dan GLOBAL melewati lantai. Lihat docs/PRICING_RESEARCH_05_COMMERCIAL.md bagian 1.",
+    "rate_note": "Tarif per pasar, bukan hasil konversi kurs. ID Rp50.000/jam, sama dengan rubrik chat (keputusan pemilik 22 Des 2026: satu tarif ID untuk katalog dan chat, skala harga freelancer pemula). ID sengaja di bawah lantai biaya pemilik sebagai harga portfolio; JP dan GLOBAL melewati lantai. Lihat docs/PRICING_RUBRIC.md dan docs/PRICING_RESEARCH_05_COMMERCIAL.md bagian 1.",
     "upgrade_path": [
       {
         "stage": "Awal (0-2 proyek riil)",
         "hourly_rate": {
-          "ID": 93000,
+          "ID": 50000,
           "JP": 3150,
           "GLOBAL": 27
         }
@@ -40,7 +383,7 @@
       {
         "stage": "3 proyek + 2 testimoni",
         "hourly_rate": {
-          "ID": 107000,
+          "ID": 65000,
           "JP": 3950,
           "GLOBAL": 31
         }
@@ -48,7 +391,7 @@
       {
         "stage": "Portfolio kuat / repeat client",
         "hourly_rate": {
-          "ID": 130000,
+          "ID": 85000,
           "JP": 5000,
           "GLOBAL": 40
         }
@@ -62,8 +405,8 @@
       "locale": "id-ID",
       "round_to": 50000,
       "catalog_round": 25000,
-      "min_price": 750000,
-      "max_price": 20000000
+      "min_price": 500000,
+      "max_price": 10000000
     },
     "JP": {
       "label": "Japan",
@@ -94,8 +437,8 @@
   },
   "discount_policy": {
     "stacking": false,
-    "note": "Diskon terbesar yang berlaku dipakai, bukan jumlah keduanya. Tidak ada diskon untuk pasar ID karena harganya sudah subsidi.",
-    "no_discount_markets": [
+    "note": "Diskon terbesar yang berlaku dipakai, bukan jumlah keduanya. Pasar dalam no_founding_markets (ID) tidak mendapat diskon klien pertama otomatis karena harganya sudah harga portfolio; kode promo yang dibagikan pemilik tetap berlaku di semua pasar (keputusan 22 Des 2026).",
+    "no_founding_markets": [
       "ID"
     ]
   },
@@ -112,7 +455,7 @@
       "name": "Company Profile",
       "est_hours": 24,
       "base": {
-        "ID": 2250000,
+        "ID": 1200000,
         "JP": 76000,
         "GLOBAL": 650
       },
@@ -127,7 +470,7 @@
       "name": "Landing Page",
       "est_hours": 12,
       "base": {
-        "ID": 1100000,
+        "ID": 600000,
         "JP": 38000,
         "GLOBAL": 325
       },
@@ -142,7 +485,7 @@
       "name": "Online Store",
       "est_hours": 85,
       "base": {
-        "ID": 7900000,
+        "ID": 4250000,
         "JP": 268000,
         "GLOBAL": 2300
       },
@@ -163,7 +506,7 @@
       "name": "Personal Portfolio",
       "est_hours": 16,
       "base": {
-        "ID": 1500000,
+        "ID": 800000,
         "JP": 50000,
         "GLOBAL": 425
       },
@@ -178,7 +521,7 @@
       "name": "Online Course (LMS)",
       "est_hours": 95,
       "base": {
-        "ID": 8850000,
+        "ID": 4750000,
         "JP": 299000,
         "GLOBAL": 2575
       },
@@ -199,7 +542,7 @@
       "name": "Booking & Reservation",
       "est_hours": 92,
       "base": {
-        "ID": 8550000,
+        "ID": 4600000,
         "JP": 290000,
         "GLOBAL": 2475
       },
@@ -220,7 +563,7 @@
       "name": "Custom Web App",
       "est_hours": 130,
       "base": {
-        "ID": 12100000,
+        "ID": 6500000,
         "JP": 410000,
         "GLOBAL": 3500
       },
@@ -240,7 +583,7 @@
       "name": "Blog & Media",
       "est_hours": 30,
       "base": {
-        "ID": 2800000,
+        "ID": 1500000,
         "JP": 95000,
         "GLOBAL": 800
       },
@@ -258,7 +601,7 @@
   "extra_page": {
     "est_hours": 2,
     "price": {
-      "ID": 175000,
+      "ID": 100000,
       "JP": 6000,
       "GLOBAL": 55
     }
@@ -547,7 +890,7 @@
       "label": "Integrasi Peta",
       "est_hours": 1,
       "price": {
-        "ID": 100000,
+        "ID": 50000,
         "JP": 3000,
         "GLOBAL": 25
       },
@@ -559,7 +902,7 @@
       "label": "Form Kontak ke Email",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -571,7 +914,7 @@
       "label": "Widget Live Chat",
       "est_hours": 1,
       "price": {
-        "ID": 100000,
+        "ID": 50000,
         "JP": 3000,
         "GLOBAL": 25
       },
@@ -584,7 +927,7 @@
       "label": "Form Langganan Newsletter",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -597,7 +940,7 @@
       "label": "Form Multi-langkah / Kuesioner / Pendaftaran",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -609,7 +952,7 @@
       "label": "Notifikasi Email Otomatis (klien & admin)",
       "est_hours": 4,
       "price": {
-        "ID": 375000,
+        "ID": 200000,
         "JP": 13000,
         "GLOBAL": 110
       },
@@ -621,7 +964,7 @@
       "label": "Notifikasi WhatsApp Otomatis (biaya API WA dibayar klien)",
       "est_hours": 7,
       "price": {
-        "ID": 650000,
+        "ID": 350000,
         "JP": 22000,
         "GLOBAL": 190
       },
@@ -635,7 +978,7 @@
       "label": "Galeri Foto / Produk",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -647,7 +990,7 @@
       "label": "Copywriting",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -660,7 +1003,7 @@
       "label": "Bahasa Tambahan (per bahasa)",
       "est_hours": 7,
       "price": {
-        "ID": 650000,
+        "ID": 350000,
         "JP": 22000,
         "GLOBAL": 190
       },
@@ -673,7 +1016,7 @@
       "label": "Animasi saat digulir, efek tombol/kartu, transisi antar bagian",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -685,7 +1028,7 @@
       "label": "Blog / Berita dengan Kategori",
       "est_hours": 7,
       "price": {
-        "ID": 650000,
+        "ID": 350000,
         "JP": 22000,
         "GLOBAL": 190
       },
@@ -697,7 +1040,7 @@
       "label": "Portofolio / Katalog dengan Filter & Halaman Detail",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -709,7 +1052,7 @@
       "label": "Pencarian di Website",
       "est_hours": 4,
       "price": {
-        "ID": 375000,
+        "ID": 200000,
         "JP": 13000,
         "GLOBAL": 110
       },
@@ -721,7 +1064,7 @@
       "label": "Kalender Acara / Event",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -733,7 +1076,7 @@
       "label": "Pindahkan Konten dari Website Lama",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -745,7 +1088,7 @@
       "label": "Pasang Google Analytics + akses untuk klien",
       "est_hours": 1,
       "price": {
-        "ID": 100000,
+        "ID": 50000,
         "JP": 3000,
         "GLOBAL": 25
       },
@@ -757,7 +1100,7 @@
       "label": "Daftar ke Google Search (judul & deskripsi tiap halaman, sitemap, Google Search Console)",
       "est_hours": 3,
       "price": {
-        "ID": 275000,
+        "ID": 150000,
         "JP": 9000,
         "GLOBAL": 80
       },
@@ -769,7 +1112,7 @@
       "label": "Profil bisnis di Google Maps (buat/rapikan Google Business Profile, ajukan verifikasi)",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -782,7 +1125,7 @@
       "label": "Riset kata kunci & penyesuaian judul/deskripsi/isi tiap halaman",
       "est_hours": 10,
       "price": {
-        "ID": 925000,
+        "ID": 500000,
         "JP": 32000,
         "GLOBAL": 270
       },
@@ -794,7 +1137,7 @@
       "label": "Pasang pelacak iklan (Meta/Google/TikTok) + tandai aksi penting",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -806,7 +1149,7 @@
       "label": "Pop-up Promo / Lead Magnet",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -818,7 +1161,7 @@
       "label": "Feed Instagram / Sosial Media",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -831,7 +1174,7 @@
       "label": "Login & Akun User",
       "est_hours": 11,
       "price": {
-        "ID": 1025000,
+        "ID": 550000,
         "JP": 35000,
         "GLOBAL": 295
       },
@@ -843,7 +1186,7 @@
       "label": "Login dengan Google",
       "est_hours": 4,
       "price": {
-        "ID": 375000,
+        "ID": 200000,
         "JP": 13000,
         "GLOBAL": 110
       },
@@ -855,7 +1198,7 @@
       "label": "Role & Hak Akses (admin, staf, member)",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -867,7 +1210,7 @@
       "label": "Area & Dashboard Member (riwayat, konten khusus)",
       "est_hours": 8,
       "price": {
-        "ID": 750000,
+        "ID": 400000,
         "JP": 25000,
         "GLOBAL": 215
       },
@@ -879,7 +1222,7 @@
       "label": "Panel Admin (klien update sendiri)",
       "est_hours": 9,
       "price": {
-        "ID": 825000,
+        "ID": 450000,
         "JP": 28000,
         "GLOBAL": 245
       },
@@ -891,7 +1234,7 @@
       "label": "Laporan & Grafik",
       "est_hours": 10,
       "price": {
-        "ID": 925000,
+        "ID": 500000,
         "JP": 32000,
         "GLOBAL": 270
       },
@@ -903,7 +1246,7 @@
       "label": "Export Data ke Excel / CSV",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -915,7 +1258,7 @@
       "label": "Upload File / Dokumen",
       "est_hours": 2,
       "price": {
-        "ID": 175000,
+        "ID": 100000,
         "JP": 6000,
         "GLOBAL": 55
       },
@@ -927,7 +1270,7 @@
       "label": "Payment Gateway",
       "est_hours": 14,
       "price": {
-        "ID": 1300000,
+        "ID": 700000,
         "JP": 44000,
         "GLOBAL": 380
       },
@@ -941,7 +1284,7 @@
       "label": "Transfer Manual + Upload Bukti + Konfirmasi Admin",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -953,7 +1296,7 @@
       "label": "Katalog Produk (kategori, filter, detail)",
       "est_hours": 8,
       "price": {
-        "ID": 750000,
+        "ID": 400000,
         "JP": 25000,
         "GLOBAL": 215
       },
@@ -965,7 +1308,7 @@
       "label": "Keranjang & Checkout",
       "est_hours": 11,
       "price": {
-        "ID": 1025000,
+        "ID": 550000,
         "JP": 35000,
         "GLOBAL": 295
       },
@@ -977,7 +1320,7 @@
       "label": "Varian Produk (ukuran/warna) & Stok",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -989,7 +1332,7 @@
       "label": "Ongkir Otomatis (kurir)",
       "est_hours": 7,
       "price": {
-        "ID": 650000,
+        "ID": 350000,
         "JP": 22000,
         "GLOBAL": 190
       },
@@ -1002,7 +1345,7 @@
       "label": "Kode Diskon / Voucher",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -1014,7 +1357,7 @@
       "label": "Invoice / Kuitansi PDF Otomatis",
       "est_hours": 4,
       "price": {
-        "ID": 375000,
+        "ID": 200000,
         "JP": 13000,
         "GLOBAL": 110
       },
@@ -1026,7 +1369,7 @@
       "label": "Langganan / Tagihan Berulang",
       "est_hours": 16,
       "price": {
-        "ID": 1500000,
+        "ID": 800000,
         "JP": 50000,
         "GLOBAL": 430
       },
@@ -1040,7 +1383,7 @@
       "label": "Kalender Booking dengan Slot Waktu",
       "est_hours": 14,
       "price": {
-        "ID": 1300000,
+        "ID": 700000,
         "JP": 44000,
         "GLOBAL": 380
       },
@@ -1052,7 +1395,7 @@
       "label": "Pengingat Jadwal Otomatis",
       "est_hours": 3,
       "price": {
-        "ID": 275000,
+        "ID": 150000,
         "JP": 9000,
         "GLOBAL": 80
       },
@@ -1064,7 +1407,7 @@
       "label": "Jadwal per Staf / Cabang",
       "est_hours": 8,
       "price": {
-        "ID": 750000,
+        "ID": 400000,
         "JP": 25000,
         "GLOBAL": 215
       },
@@ -1076,7 +1419,7 @@
       "label": "Sinkron Google Calendar",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -1089,7 +1432,7 @@
       "label": "Modul & Materi Kursus (video/teks)",
       "est_hours": 14,
       "price": {
-        "ID": 1300000,
+        "ID": 700000,
         "JP": 44000,
         "GLOBAL": 380
       },
@@ -1101,7 +1444,7 @@
       "label": "Progres Belajar",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },
@@ -1113,7 +1456,7 @@
       "label": "Kuis & Nilai Otomatis",
       "est_hours": 8,
       "price": {
-        "ID": 750000,
+        "ID": 400000,
         "JP": 25000,
         "GLOBAL": 215
       },
@@ -1125,7 +1468,7 @@
       "label": "Sertifikat Otomatis",
       "est_hours": 4,
       "price": {
-        "ID": 375000,
+        "ID": 200000,
         "JP": 13000,
         "GLOBAL": 110
       },
@@ -1137,7 +1480,7 @@
       "label": "Hubungkan ke aplikasi lain (per aplikasi, kelayakan dicek dulu)",
       "est_hours": 14,
       "price": {
-        "ID": 1300000,
+        "ID": 700000,
         "JP": 44000,
         "GLOBAL": 380
       },
@@ -1152,7 +1495,7 @@
       "label": "Sinkron Data ke Google Sheets",
       "est_hours": 4,
       "price": {
-        "ID": 375000,
+        "ID": 200000,
         "JP": 13000,
         "GLOBAL": 110
       },
@@ -1165,7 +1508,7 @@
       "label": "Chatbot AI (biaya API AI dibayar klien)",
       "est_hours": 14,
       "price": {
-        "ID": 1300000,
+        "ID": 700000,
         "JP": 44000,
         "GLOBAL": 380
       },
@@ -1179,7 +1522,7 @@
       "label": "Fitur AI Custom (generator / rekomendasi)",
       "est_hours": 16,
       "price": {
-        "ID": 1500000,
+        "ID": 800000,
         "JP": 50000,
         "GLOBAL": 430
       },
@@ -1193,7 +1536,7 @@
       "label": "Anti-spam (captcha) di Form",
       "est_hours": 1,
       "price": {
-        "ID": 100000,
+        "ID": 50000,
         "JP": 3000,
         "GLOBAL": 25
       },
@@ -1205,7 +1548,7 @@
       "label": "Halaman privasi & syarat (template disesuaikan) + pemberitahuan cookie",
       "est_hours": 1,
       "price": {
-        "ID": 100000,
+        "ID": 50000,
         "JP": 3000,
         "GLOBAL": 25
       },
@@ -1217,7 +1560,7 @@
       "label": "Bisa Di-install di HP (PWA)",
       "est_hours": 5,
       "price": {
-        "ID": 475000,
+        "ID": 250000,
         "JP": 16000,
         "GLOBAL": 135
       },

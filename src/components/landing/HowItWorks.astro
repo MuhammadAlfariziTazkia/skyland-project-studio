@@ -2,7 +2,7 @@
 import ScaledFrame from '../ScaledFrame.astro';
 import { getDict } from '../../i18n';
 import { ROUTES } from '../../i18n/routes';
-import { demoQuote } from '../../lib/demo';
+import { demoPrice } from '../../lib/demo';
 import { advisor } from '../../i18n/advisor';
 import { labels } from '../MarketLabels';
 import { formatPrice,regionFor } from '../../lib/pricing';
@@ -17,7 +17,7 @@ const t = getDict(locale);
 const d = t.how.demo;
 const mockHtml = renderMockup(SAMPLE_MOCKUP[locale], 'elegant', { locale });
 const c=advisor(locale);
-const prices=labels(r=>formatPrice(demoQuote(locale,r).total,r));
+const prices=labels(r=>formatPrice(demoPrice(r),r));
 ---
 <section id="how" class="section how" data-how>
   <div class="container grid">

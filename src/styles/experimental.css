@@ -1,0 +1,492 @@
+/*
+ * Experimental mode — "Skyland After Dark". The studio goes dark; the work stays lit.
+ *
+ * Everything that changes the look sits under P = html[data-theme='xp']:not(#_). The :not(#_) matches every
+ * page (no element has id "_") and lends the prefix an id's weight. Astro scopes component CSS by adding an
+ * attribute to *every* part of a selector (`.facts[cid] div[cid]`), so a plain class prefix would lose to
+ * deep component selectors; with an id in the prefix these overrides win without !important and without
+ * editing the components. Landing sections are addressed by their id (#services, #how, …).
+ *
+ * Website previews — illustrations, mockups, swatches, screenshots — keep the Light tokens (see "Lit
+ * screens"): they are the product, shown as lit screens in a dark room.
+ *
+ * Motion rules: nothing moves without a cause (scroll, pointer, state); one ambient loop per viewport
+ * (the hero horizon); two curves, --ease-out for entrances and --ease-io for state changes.
+ */
+
+:root {
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-io: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* ── Switching ─────────────────────────────────────────────────────────────────────────────────────────────── */
+/* theme.ts drives a circular reveal on ::view-transition-new(root); the default cross-fade would fight it. */
+html.xp-vt::view-transition-old(root),
+html.xp-vt::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Fallback where View Transitions are missing: a short colour cross-fade. */
+html.xp-fade *, html.xp-fade *::before, html.xp-fade *::after {
+  transition: background-color .35s, color .35s, border-color .35s, box-shadow .35s !important;
+}
+
+/* ── The switch (both modes) ───────────────────────────────────────────────────────────────────────────────── */
+html:not(.js) .xp-tg-wrap, html:not(.js) .xp-row { display: none; }
+.xp-tg-wrap { position: relative; display: inline-flex; flex: none; }
+.xp-tg {
+  position: relative; display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 7px 0 14px;
+  border: 1px solid #dce4f2; border-radius: 999px; background: #fff; color: var(--ink-2);
+  font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: border-color .2s, background-color .2s, color .2s;
+}
+.xp-tg:hover { border-color: #c3d0e8; }
+.xp-ic { display: none; width: 18px; height: 18px; }
+.xp-ic svg { width: 100%; height: 100%; }
+.xp-ic .sun { display: none; }
+.xp-track { position: relative; flex: none; width: 30px; height: 18px; border-radius: 999px; background: #dfe6f3; transition: background .35s var(--ease-io); }
+.xp-track i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(11, 26, 58, .25); transition: transform .35s var(--ease-io); }
+[aria-checked='true'] > .xp-track { background: linear-gradient(90deg, #4a78ff, #8d7cf0); }
+[aria-checked='true'] > .xp-track i { transform: translateX(12px); }
+.xp-tg.xp-pulse { border-color: var(--blue); }
+.xp-tg.xp-pulse::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; animation: xp-pulse 1.7s var(--ease-out) .2s 2; }
+@keyframes xp-pulse { from { box-shadow: 0 0 0 0 rgba(36, 89, 224, .45); } to { box-shadow: 0 0 0 12px rgba(36, 89, 224, 0); } }
+
+/* Mobile menu row: the readable version of the icon in the bar. */
+.xp-row { display: none; }
+
+@media (max-width: 959px) {
+  .xp-tg { width: 40px; padding: 0; gap: 0; justify-content: center; }
+  /* Out of the layout, still the switch's name: aria-labelledby reads hidden elements. */
+  .xp-tg .xp-lbl { display: none; }
+  .xp-tg .xp-track { display: none; }
+  .xp-ic { display: block; }
+  .xp-tg[aria-checked='true'] .orbit { display: none; }
+  .xp-tg[aria-checked='true'] .sun { display: block; }
+  .xp-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px;
+    padding: 14px 4px; background: none; border: 0; border-bottom: 1px solid var(--line-2);
+    font-size: 18px; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer;
+  }
+}
+/* 320px phones: the switch is the header's fourth control, so the bar tightens its gaps to keep the burger on screen. */
+@media (max-width: 359px) {
+  .xp-tg { width: 36px; height: 36px; }
+  html .site-header .nav { gap: 8px; }
+  html .site-header .right { gap: 6px; }
+}
+
+/* Popovers: the invitation and the one-time hint. Dark in both modes — the card is a preview of where it leads. */
+.xp-pop {
+  position: fixed; z-index: 70; top: 76px; right: 16px; width: min(320px, calc(100vw - 2 * var(--gutter))); margin: 0;
+  background: #0b0f1a; color: #e9edf7; border: 1px solid rgba(255, 255, 255, .1); border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(5, 7, 13, .45), 0 0 0 1px rgba(0, 0, 0, .25);
+  opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: var(--ax, 90%) 0;
+  transition: opacity .25s var(--ease-out), transform .4s var(--ease-out);
+}
+.xp-pop.on { opacity: 1; transform: none; }
+.xp-pop[hidden] { display: none; }
+.xp-arrow { position: absolute; top: -7px; left: calc(var(--ax, 85%) - 6px); width: 12px; height: 12px; background: #0b0f1a; border-left: 1px solid rgba(255, 255, 255, .1); border-top: 1px solid rgba(255, 255, 255, .1); border-radius: 3px 0 0 0; transform: rotate(45deg); }
+.xp-invite { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 16px; }
+.xp-inv-art {
+  position: relative; width: 64px; height: 64px; overflow: hidden; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08);
+  background: radial-gradient(120% 70% at 50% 115%, rgba(124, 212, 255, .35), transparent 62%), #05070d; perspective: 220px;
+}
+.xp-inv-art i {
+  position: absolute; left: 15px; top: 22px; width: 34px; height: 22px; border-radius: 3px; border: 1px solid rgba(124, 170, 255, .75);
+  transform: rotateX(55deg) rotateZ(-30deg); animation: xp-spread 2.8s var(--ease-io) .4s infinite alternate both;
+}
+.xp-inv-art i:nth-child(1) { --z: -9px; }
+.xp-inv-art i:nth-child(2) { --z: 0px; background: rgba(91, 140, 255, .28); }
+.xp-inv-art i:nth-child(3) { --z: 9px; border-color: transparent; background: linear-gradient(135deg, #f2f5fc, #a9badf); }
+@keyframes xp-spread { from { transform: rotateX(55deg) rotateZ(-30deg); } to { transform: rotateX(55deg) rotateZ(-30deg) translateZ(var(--z)); } }
+.xp-inv-txt { min-width: 0; }
+.xp-kicker { font: 600 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #7cd4ff; }
+.xp-inv-txt b { display: block; margin-top: 7px; font-size: 15px; color: #fff; }
+.xp-inv-txt p { margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: #9aa4bd; }
+.xp-inv-act { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.xp-later { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #9aa4bd; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.xp-later:hover { color: #fff; background: rgba(255, 255, 255, .05); }
+.xp-hint { padding: 12px 15px; font-size: 13.5px; line-height: 1.45; color: #c5cce0; }
+
+/* Experimental-only parts are absent from Light. */
+.xp-stage, .xp-sky { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-tg.xp-pulse::after, .xp-inv-art i { animation: none; }
+  .xp-pop { transition: none; }
+}
+
+/* ══ Experimental ═══════════════════════════════════════════════════════════════════════════════════════════ */
+html[data-theme='xp']:not(#_) {
+  --bg: #05070d;
+  --surface: #0b0f1a;
+  --surface-2: #111727;
+  --ink: #e9edf7;
+  --ink-2: #c5cce0;
+  --muted: #9aa4bd;
+  --muted-2: #8b94ad;
+  --faint: #7a84a0;
+  --line: rgba(255, 255, 255, .08);
+  --line-2: rgba(255, 255, 255, .05);
+  --blue: #5b8cff;
+  --blue-d: #8fb0ff;
+  --blue-soft: rgba(91, 140, 255, .14);
+  --green: #3ddc97;
+  --green-soft: rgba(61, 220, 151, .13);
+  --bg-soft: #080b14;
+  --aurora-a: #7cd4ff;
+  --aurora-b: #a68bff;
+  color-scheme: dark;
+  background: var(--bg);
+
+  & body { background: var(--bg); color: var(--ink); }
+  & ::selection { background: rgba(91, 140, 255, .38); color: #fff; }
+  & :focus-visible { outline-color: #7ea6ff; }
+
+  /* ── Lit screens: previews keep the Light palette ─────────────────────────────────────────────────────── */
+  & :is(.browser, .mf-box, .sw, .mock) {
+    --ink: #0b1a3a; --ink-2: #33415e; --muted: #4a5876; --muted-2: #6a7894; --faint: #8a97b0;
+    --line: #e3eaf6; --line-2: #edf1f8; --blue: #2459e0; --blue-d: #1a44b8; --blue-soft: #eaf0ff;
+    --green: #16a36a; --green-soft: #e3f6ec; --bg-soft: #f5f8fd;
+    color: var(--ink); color-scheme: light;
+  }
+
+  /* ── Shared pieces ─────────────────────────────────────────────────────────────────────────────────────── */
+  /* Concept heroes paint their own palette (--cbg), which can be light; their headings keep its colours. */
+  & :is(h1, .h2):not([style*='--cbg'] *) {
+    background: linear-gradient(180deg, #fff 35%, #aeb9d6); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  & .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-weight: 500; letter-spacing: .16em; }
+  & .eyebrow:not([style*='--cbg'] *) { color: #8fb0ff; }
+  & .eyebrow::before { content: ''; flex: none; width: 18px; height: 1px; background: currentColor; opacity: .7; }
+  &[lang='ja'] .eyebrow { font-family: var(--font); letter-spacing: .06em; }
+  & .lead { color: var(--muted); }
+
+  & .btn-primary {
+    background: linear-gradient(180deg, #4d7bff, #3461ea); color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 0 0 1px rgba(91, 140, 255, .45), 0 10px 30px rgba(52, 97, 234, .32);
+  }
+  & .btn-primary:hover {
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 0 0 1px rgba(124, 170, 255, .7), 0 16px 40px rgba(52, 97, 234, .45), 0 0 26px rgba(91, 140, 255, .3);
+  }
+  & .btn-ghost { background: rgba(255, 255, 255, .03); color: var(--ink); border-color: rgba(255, 255, 255, .14); }
+  & .btn-ghost:hover { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .26); color: var(--ink); }
+  & .pill { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1); color: var(--muted); }
+  /* Spotlight: xp-fx.ts writes --mx/--my under the pointer; elsewhere the light sits off-canvas. */
+  & .card, & .xp-spot {
+    background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(91, 140, 255, .09), transparent 45%), var(--surface);
+    border-color: var(--line);
+  }
+
+  /* Reveal-on-scroll gains depth of field. Same reveal.ts; only the starting state differs. */
+  &.js [data-reveal], &.js [data-stagger] > * {
+    transform: translateY(24px) scale(.985); filter: blur(8px);
+    transition: opacity .9s var(--ease-out), transform .9s var(--ease-out), filter .9s var(--ease-out);
+  }
+  /* `none`, not blur(0): any filter flattens 3D children (the Work panels). */
+  &.js [data-reveal].in, &.js [data-stagger] > .in { transform: none; filter: none; }
+
+  /* ── Header ────────────────────────────────────────────────────────────────────────────────────────────── */
+  & .site-header { background: rgba(5, 7, 13, .64); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border-bottom-color: rgba(255, 255, 255, .07); }
+  & .logo .word span { color: #8f9bb8; }
+  & :is(.lang-btn, .burger, .xp-tg) { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .12); color: var(--ink-2); }
+  & :is(.lang-btn, .burger, .xp-tg):hover { border-color: rgba(255, 255, 255, .24); }
+  & .lang-btn[aria-expanded='true'] { border-color: var(--blue); }
+  & .xp-tg[aria-checked='true'] { color: var(--ink); border-color: rgba(124, 170, 255, .35); box-shadow: 0 0 20px rgba(91, 140, 255, .18); }
+  & .xp-tg[aria-checked='true'] .xp-ic { color: #ffd27a; }
+  & .flag { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+  & .lang-list { background: #0d1222; border-color: rgba(255, 255, 255, .08); box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
+  & .lang-opt { color: var(--ink-2); }
+  & .lang-opt:hover { background: rgba(255, 255, 255, .05); color: var(--ink); }
+  & .lang-opt.on { color: var(--ink); }
+  & .xp-row .xp-track { background: rgba(255, 255, 255, .12); }
+  & .xp-row[aria-checked='true'] .xp-track { background: linear-gradient(90deg, #4a78ff, #8d7cf0); }
+  @media (max-width: 959px) {
+    & .site-header .links { background: var(--bg); border-top-color: var(--line); }
+  }
+
+  /* ── Hero ──────────────────────────────────────────────────────────────────────────────────────────────── */
+  & #top { position: relative; isolation: isolate; background: var(--bg); }
+  /* Room under the copy for the horizon (--horizon above the bottom edge), so the arc never crosses text. */
+  & #top { --horizon: 104px; }
+  & #top .grid { position: relative; z-index: 1; padding-bottom: calc(var(--horizon) + 48px); }
+  & #top .visual { padding-bottom: 0; }
+  & #top .visual > :not(.xp-stage) { display: none; }
+  & #top h1 { letter-spacing: -0.04em; }
+  & #top .shimmer {
+    background: linear-gradient(100deg, var(--aurora-a) 0%, #9fb6ff 30%, #fff 50%, var(--aurora-b) 70%, var(--aurora-a) 100%);
+    background-size: 220% auto; background-position: 0% 50%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: xp-sweep 2.6s var(--ease-io) .5s 1 both;
+  }
+  & #top .dot { box-shadow: 0 0 0 3px rgba(61, 220, 151, .18), 0 0 10px rgba(61, 220, 151, .6); }
+  & .xp-sky, & .xp-stage { display: block; }
+
+  /* ── Services ──────────────────────────────────────────────────────────────────────────────────────────── */
+  & #services .tabs { border-left-color: rgba(255, 255, 255, .08); }
+  & #services .num { color: #4c5672; }
+  & #services .tab[aria-selected='true'] .num { color: var(--blue); }
+  & #services .tab[aria-selected='true'] .name { color: var(--ink); }
+  & #services .prog { box-shadow: 0 0 10px rgba(91, 140, 255, .8); }
+  & #services .viewport {
+    background: radial-gradient(520px circle at var(--mx, 50%) var(--my, -30%), rgba(91, 140, 255, .14), transparent 60%), #0a0f1d;
+    border-color: rgba(255, 255, 255, .08); box-shadow: 0 40px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06);
+    transform: perspective(1200px) rotateX(var(--ty, 0deg)) rotateY(var(--tx, 0deg)); transition: transform .6s var(--ease-out);
+  }
+  & #services .viewport .browser { box-shadow: 0 20px 50px rgba(0, 0, 0, .45); }
+  @media (max-width: 1023px) {
+    & #services .tab { background: rgba(255, 255, 255, .03); border-color: var(--line); }
+    & #services .tab[aria-selected='true'] { background: rgba(91, 140, 255, .12); border-color: rgba(91, 140, 255, .55); }
+  }
+
+  /* ── How it works ──────────────────────────────────────────────────────────────────────────────────────── */
+  & #how { background: linear-gradient(180deg, var(--bg), #070a14); }
+  & #how .step:hover { background: rgba(255, 255, 255, .02); }
+  & #how .step[aria-pressed='true'] { background: rgba(255, 255, 255, .03); border-color: rgba(91, 140, 255, .3); box-shadow: inset 2px 0 0 var(--blue), 0 12px 30px rgba(0, 0, 0, .35); }
+  & #how .n { background: rgba(255, 255, 255, .06); color: var(--muted); font-family: var(--mono); font-weight: 500; }
+  & #how .step[aria-pressed='true'] .n { background: var(--blue); color: #fff; box-shadow: 0 0 18px rgba(91, 140, 255, .55); }
+  & #how .panel-wrap {
+    background: radial-gradient(460px circle at var(--mx, -999px) var(--my, -999px), rgba(91, 140, 255, .08), transparent 50%), rgba(12, 17, 32, .86);
+    border-color: rgba(255, 255, 255, .08); box-shadow: 0 40px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+  & #how .panel { background: transparent; }
+  & #how .count { font-family: var(--mono); }
+  & #how .textarea { background: rgba(255, 255, 255, .03); box-shadow: 0 0 0 4px rgba(91, 140, 255, .14); }
+  & #how :is(.chips span, .table, .price, .theme) { background: rgba(255, 255, 255, .03); }
+  & #how .theme { border-color: var(--line); }
+  & #how .theme.sel { border-color: var(--blue); }
+  & #how :is(.added, .final) { color: var(--green); }
+
+  /* ── Work: panels gain real depth — the phone floats in front of the desktop ──────────────────────────── */
+  & #work .case .visual {
+    transform-style: preserve-3d;
+    transform: perspective(1400px) translateY(var(--lift, 0px)) rotateX(var(--ty, 0deg)) rotateY(var(--tx, 0deg));
+    box-shadow: 0 40px 80px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .06);
+    transition: transform .6s var(--ease-out), box-shadow .4s;
+  }
+  & #work .case .visual.light { border-color: transparent; }
+  & #work .case .visual:hover { --lift: -4px; box-shadow: 0 50px 90px rgba(0, 0, 0, .6), 0 0 0 1px rgba(124, 170, 255, .25); }
+  & #work .case .phone { transform: translateZ(28px); }
+  & #work .case .visual:hover .phone { transform: translateZ(56px) translateY(-6px); }
+  & #work .case .cat { background: rgba(91, 140, 255, .12); color: #8fb0ff; }
+  & #work .idx { font-family: var(--mono); }
+  & #work .case .quote { font-family: var(--font); font-size: 18px; font-weight: 500; line-height: 1.4; color: #9fbcff; }
+  & #work .case .tags li { background: rgba(255, 255, 255, .03); }
+  & #work .next { border-color: rgba(91, 140, 255, .3); background: rgba(91, 140, 255, .05); }
+  & .concepts .arrows button { background: rgba(255, 255, 255, .03); border-color: rgba(255, 255, 255, .14); color: var(--ink); }
+  & .concepts .dots button { background: rgba(255, 255, 255, .2); background-clip: content-box; }
+  & .concepts .dots button[aria-current='true'] { background: var(--blue); background-clip: content-box; }
+  & .concepts .concept { box-shadow: 0 30px 70px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .07); }
+
+  /* ── Why ───────────────────────────────────────────────────────────────────────────────────────────────── */
+  & #why { background: #070a12; }
+  & #why .socials a { border-color: rgba(255, 255, 255, .14); }
+  /* The handwritten aside becomes a blueprint annotation. */
+  & #why .note { font-family: var(--mono); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); transform: none; }
+  & #why .note::before { content: '// '; color: var(--blue); }
+  & #why .n {
+    background: linear-gradient(135deg, var(--aurora-a), var(--aurora-b)); -webkit-background-clip: text; background-clip: text; color: transparent;
+    box-shadow: inset 0 0 0 1px rgba(124, 170, 255, .3); font-family: var(--mono); font-weight: 500;
+  }
+
+  /* ── FAQ ───────────────────────────────────────────────────────────────────────────────────────────────── */
+  & #faq summary i { background: rgba(255, 255, 255, .06); }
+  & #faq details[open] { border-bottom-color: rgba(91, 140, 255, .4); }
+  & #faq details[open] summary { color: #fff; }
+  & #faq details::details-content { height: 0; overflow: clip; transition: height .4s var(--ease-out), content-visibility .4s allow-discrete; }
+  & #faq details[open]::details-content { height: auto; }
+
+  /* ── Offer: the horizon returns behind the closing call to action ─────────────────────────────────────── */
+  & #offer { background: var(--bg); color: var(--ink); isolation: isolate; }
+  & #offer .deco { display: none; }
+  & #offer::before {
+    content: ''; position: absolute; z-index: -1; left: -30%; right: -30%; top: 64%; height: 160%; border-radius: 50%;
+    background: #03050b; border-top: 1px solid rgba(160, 205, 255, .5);
+    box-shadow: 0 -1px 24px rgba(124, 212, 255, .32), 0 -60px 140px rgba(124, 170, 255, .16);
+  }
+  & #offer::after {
+    content: ''; position: absolute; z-index: -1; left: 50%; top: 64%; width: min(900px, 120vw); height: 320px; transform: translate(-50%, -60%);
+    background: radial-gradient(50% 50% at 50% 60%, rgba(124, 212, 255, .14), rgba(166, 139, 255, .06) 55%, transparent 75%);
+  }
+  & #offer .tag { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .14); font-family: var(--mono); font-weight: 500; letter-spacing: .14em; }
+  & #offer h2 { background: linear-gradient(180deg, #fff 35%, #aeb9d6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  & #offer p { color: var(--muted); }
+  & #offer .bars span { background: linear-gradient(90deg, var(--aurora-a), var(--aurora-b)); box-shadow: 0 0 10px rgba(124, 212, 255, .45); }
+  & #offer .bars span.taken { background: rgba(255, 255, 255, .12); box-shadow: none; }
+  /* Open places light up one by one when the band scrolls in. */
+  &.js #offer .bars span:not(.taken) { opacity: .2; transition: opacity .5s var(--ease-out); }
+  &.js #offer .in .bars span:not(.taken) { opacity: 1; }
+  & #offer .bars span:nth-child(2) { transition-delay: 90ms; }
+  & #offer .bars span:nth-child(3) { transition-delay: 180ms; }
+  & #offer .bars span:nth-child(4) { transition-delay: 270ms; }
+  & #offer .bars span:nth-child(5) { transition-delay: 360ms; }
+  & #offer .bars span:nth-child(6) { transition-delay: 450ms; }
+  & #offer .bars span:nth-child(7) { transition-delay: 540ms; }
+  & #offer .bars span:nth-child(8) { transition-delay: 630ms; }
+  & #offer .bars span:nth-child(n + 9) { transition-delay: 720ms; }
+  & #offer .claim { background: #fff; color: #05070d; }
+  & #offer .claim:hover { color: #05070d; box-shadow: 0 0 0 1px rgba(255, 255, 255, .6), 0 0 40px rgba(124, 212, 255, .35); }
+  & #offer .talk { border-color: rgba(255, 255, 255, .22); }
+
+  /* ── Footer: a large, barely-there wordmark behind the columns ───────────────────────────────────────── */
+  & .footer { position: relative; overflow: hidden; background: #03050a; border-top: 1px solid rgba(255, 255, 255, .06); }
+  & .footer::before {
+    content: 'SKYLAND'; position: absolute; left: 50%; bottom: -.2em; transform: translateX(-50%); pointer-events: none;
+    font-size: clamp(88px, 19vw, 280px); font-weight: 800; letter-spacing: -.04em; line-height: 1; white-space: nowrap;
+    color: transparent; -webkit-text-stroke: 1px rgba(255, 255, 255, .07);
+  }
+  & .footer .inner { position: relative; }
+}
+
+/* ══ Experimental · inner pages ══════════════════════════════════════════════════════════════════════════ */
+html[data-theme='xp']:not(#_) {
+  /* ── Service pages (ServicePage.astro) ── */
+  & .hero:not(#top, [style*='--cbg']) { background: radial-gradient(900px 420px at 80% -10%, rgba(61, 95, 214, .22), transparent 70%), var(--bg); }
+  & .hero:not(#top, [style*='--cbg']) .facts div { background: var(--surface); border-color: var(--line); }
+  & .hero:not(#top, [style*='--cbg']) .facts b { color: var(--ink); }
+  /* The page's panel, not the illustration's own `.ill` inside the lit browser frame. */
+  & .hero:not(#top, [style*='--cbg']) .ill:not(.browser *) {
+    background: radial-gradient(520px circle at 50% -30%, rgba(91, 140, 255, .14), transparent 60%), #0a0f1d;
+    border-color: rgba(255, 255, 255, .08); box-shadow: 0 40px 80px rgba(0, 0, 0, .5);
+  }
+  & .benefits li { border-left-color: rgba(91, 140, 255, .35); }
+  /* The closing band becomes a small night sky: dark panel, horizon glowing along its foot. */
+  & main .cta:not(.btn) {
+    position: relative; overflow: hidden; isolation: isolate;
+    background: radial-gradient(70% 120% at 50% 130%, rgba(124, 212, 255, .2), rgba(166, 139, 255, .08) 50%, transparent 72%), var(--surface);
+    border: 1px solid rgba(255, 255, 255, .08); box-shadow: inset 0 -1px 0 rgba(160, 205, 255, .35);
+  }
+  & main .cta:not(.btn) p { color: var(--muted); }
+  & main .cta:not(.btn) .light { background: #fff; color: #05070d; }
+  & .others a:hover { border-color: rgba(124, 170, 255, .45); }
+
+  /* ── Legal pages ── */
+  & .pending { background: rgba(245, 180, 70, .08); border-color: rgba(245, 180, 70, .28); color: #f4c47a; }
+
+  /* ── Shared consultant pieces (consult.css): concept pricing, promo field, mockup frame ── */
+  & :is(.cs-card, .cs .price-card) { background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(91, 140, 255, .08), transparent 45%), var(--surface); border-color: var(--line); box-shadow: 0 30px 60px rgba(0, 0, 0, .4); }
+  & .cs .price-card { position: relative; }
+  & :is(.cs .flows, .cs .area-card, .cs .area-card.admin, .cs .screens li, .cs .ta-foot, .cs .chip, .cs .page, .cs .x, .cs .qty, .cs .creq, .cs .ask, .cs .revise, .cs .all-styles, .cs .style-chip, .cs .theme, .cs .level, .cs.cp .opt, .cs.tp .tp-card, .cs.tp .tp-dot) {
+    background: rgba(255, 255, 255, .025); border-color: var(--line);
+  }
+  & :is(.cs .feat, .cs.tp .tp-card) { background: rgba(255, 255, 255, .02); border-color: var(--line); }
+  & :is(.cs .feat.on, .cs.tp .tp-card.on, .cs.tp .tp-radio.on) { background: var(--surface-2); border-color: rgba(91, 140, 255, .32); }
+  & .cs .feat:hover { border-color: rgba(124, 170, 255, .45); }
+  & :is(.cs .seg button[aria-checked='true'], .cs .seg button[aria-pressed='true']) { background: var(--surface-2); color: var(--ink); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+  & .cs .sw-toggle { background: rgba(255, 255, 255, .16); }
+  & .cs .feat.on .sw-toggle { background: var(--blue); }
+  & :is(.cs textarea, .cs input[type='text'], .cs input[type='email'], .cs input[type='tel'], .cs input[type='number'], .cs select) { background: rgba(255, 255, 255, .03); border-color: rgba(255, 255, 255, .14); color: var(--ink); }
+  & .cs .ta { border-color: rgba(255, 255, 255, .14); }
+  & :is(.cs textarea:focus, .cs input:focus, .cs select:focus, .cs .ta:focus-within) { box-shadow: 0 0 0 4px rgba(91, 140, 255, .22); }
+  & :is(.cs .theme.sel, .cs .level.sel) { box-shadow: 0 0 0 4px rgba(91, 140, 255, .22); }
+  & :is(.cs .err) { background: rgba(229, 72, 77, .1); border-color: rgba(229, 72, 77, .35); color: #ff9b9e; }
+  & :is(.cs .warn, .cs .draft-badge, .cs.tp .tp-note, .cs .custom) { background: rgba(245, 180, 70, .08); border-color: rgba(245, 180, 70, .28); color: #f4c47a; }
+  & :is(.cs .not-offered b, .cs .check-row[aria-invalid='true'], .cs .promo-bad) { color: #f4c47a; }
+  & :is(.cs .saved, .cs .promo.applied, .cs .final, .cs .pay) { color: var(--green); }
+  & .cs-actions.sticky { background: rgba(11, 15, 26, .94); }
+  & .cs .x:hover { background: rgba(229, 72, 77, .1); border-color: rgba(229, 72, 77, .4); color: #ff9b9e; }
+  & .cs .mf-box { background: #0a0f1d; }
+  & .cs .mf.mobile .mf-box { background: linear-gradient(180deg, #0d1324, #0a0f1d); }
+
+  /* ── Consultation page + chat (ChatConsultant, chat.css). The chat's own tokens are remapped first, so
+     new rules written against them follow automatically; only literal light surfaces are listed after. ── */
+  & .consult { background: radial-gradient(1200px 460px at 50% -140px, rgba(61, 95, 214, .22) 0%, transparent 70%), var(--bg); }
+  & .consult .intro .lead { color: var(--muted); }
+  & .chat { --chat-bg: #0b0f1a; --chat-line: rgba(255, 255, 255, .09); --ai-bubble: #151c30; --warm-muted: #9aa4bd; }
+  & .chat-card { box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 30px 80px rgba(0, 0, 0, .5); }
+  & .who-text .online { color: var(--green); }
+  & .msg.me .bubble { background: linear-gradient(160deg, #4d7bff, #3461ea); box-shadow: 0 6px 18px rgba(52, 97, 234, .35); }
+  & .msg.ai.wide .bubble { background: #0e1323; box-shadow: none; }
+  & .typing .dots i { background: #4c5672; }
+  & :is(.chip-btn, .opt, .tcard, .own-row textarea, .composer-row textarea, .contact input, .contact textarea) { background: rgba(255, 255, 255, .03); color: var(--ink); }
+  & :is(.chip-btn:hover, .opt:hover) { background: rgba(91, 140, 255, .08); border-color: rgba(124, 170, 255, .5); box-shadow: none; }
+  & .contact input, & .contact textarea { border-color: var(--chat-line, var(--line)); }
+  & .inv-row { background: transparent; }
+  & :is(.inv-row.off, .inv-group) { background: rgba(255, 255, 255, .02); }
+  & .inv-row.base { background: rgba(91, 140, 255, .06); }
+  & .switch { background: rgba(255, 255, 255, .16); }
+  & .switch[aria-checked='true'] { background: var(--blue); }
+  & .inv-note { background: rgba(245, 180, 70, .08); border-color: rgba(245, 180, 70, .28); color: #f4c47a; }
+  & .inv-tot .big { border-top-color: rgba(255, 255, 255, .12); }
+  & .inv-tot .big b.discuss { color: #f4c47a; }
+  & .contact .fe { color: #ff9b9e; }
+  & :is(.badge) { color: var(--green); }
+  & .composer-bar { background: rgba(11, 15, 26, .92); }
+  & .new-msg { background: var(--blue); color: #fff; box-shadow: 0 10px 24px rgba(0, 0, 0, .45); }
+}
+
+@keyframes xp-sweep { from { background-position: 100% 50%; } to { background-position: 0% 50%; } }
+
+/* ── Hero stage (src/components/xp/XpStage.astro) ─────────────────────────────────────────────────────────── */
+/* --p merge 0→1, --tx/--ty pointer tilt; all written by xp-fx.ts. The tags cancel the rig's rotation in
+   reverse order so they always face the reader. */
+.xp-stage {
+  --p: 0; --tx: 0deg; --ty: 0deg;
+  position: relative; width: 100%; aspect-ratio: 16 / 12; perspective: 1800px; perspective-origin: 50% 35%;
+  container-type: inline-size;
+}
+.xp-stage::after {
+  content: ''; position: absolute; left: 12%; right: 12%; bottom: 0; height: 22%; pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(91, 140, 255, .2), transparent 72%); filter: blur(8px);
+  opacity: calc(1 - var(--p) * .6);
+}
+.xp-rig {
+  --rx: calc((1 - var(--p)) * 50deg);
+  --rz: calc((1 - var(--p)) * -26deg);
+  position: absolute; left: 12%; right: 6%; top: 0; bottom: 0; margin: auto 0; aspect-ratio: 16 / 10;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--ty)) rotateY(var(--tx)) rotateX(var(--rx)) rotateZ(var(--rz));
+}
+.xp-layer {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  transform: translateZ(calc((var(--i) - 1) * (1 - var(--p)) * 15cqw));
+}
+.xp-sheet { position: absolute; inset: 0; overflow: hidden; border-radius: 1.4cqw; }
+.xp-sheet svg { display: block; width: 100%; height: 100%; }
+.xp-sheet.wire { background: rgba(10, 16, 32, .4); box-shadow: inset 0 0 0 1px rgba(91, 140, 255, .5); opacity: calc(1 - var(--p) * .7); }
+.wire .grid rect { fill: rgba(91, 140, 255, .05); }
+.wire .lines { fill: none; stroke: rgba(124, 170, 255, .75); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.wire .x { stroke-dasharray: 5 7; opacity: .45; }
+.wire .dims { stroke: #7cd4ff; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wire .dims text { stroke: none; fill: #7cd4ff; font: 500 20px var(--mono); text-anchor: middle; }
+.xp-sheet.design { background: #0b1020; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 30px 60px rgba(0, 0, 0, .4); opacity: calc(1 - var(--p) * .7); }
+.xp-sheet.live {
+  background: #f6f6f2;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 40px 80px rgba(0, 0, 0, .55), 0 0 70px rgba(91, 140, 255, calc(.12 + var(--p) * .14));
+}
+.xp-sheet.live img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.xp-scan {
+  position: absolute; left: 0; right: 0; top: 0; height: 22%; transform: translateY(-100%); opacity: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(124, 212, 255, .28) 92%, #c9eeff 100%); mix-blend-mode: screen;
+}
+.xp-tag {
+  position: absolute; right: 100%; top: 16%; display: flex; align-items: center; gap: 7px; padding-right: 12px; white-space: nowrap;
+  font: 500 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #9fb3dc;
+  transform-origin: 100% 50%;
+  transform: rotateZ(calc(-1 * var(--rz))) rotateX(calc(-1 * var(--rx))) rotateY(calc(-1 * var(--tx))) rotateX(calc(-1 * var(--ty)));
+  opacity: clamp(0, 1 - var(--p) * 2.5, 1);
+}
+.xp-tag i { font-style: normal; color: var(--aurora-a, #7cd4ff); }
+.xp-tag::after { content: ''; width: 22px; height: 1px; background: linear-gradient(90deg, rgba(124, 212, 255, .7), rgba(124, 212, 255, .1)); }
+html[lang='ja'] .xp-tag { letter-spacing: .06em; font-family: var(--font); font-size: 11px; }
+/* Phones: the rig leaves too little room on its left for words, so only the index and its leader remain. */
+@media (max-width: 639px) {
+  .xp-rig { left: 21%; right: 1%; }
+  .xp-tag span { display: none; }
+}
+
+/* ── Sky (src/components/xp/XpSky.astro): CSS horizon underneath, WebGL fades in over it ─────────────────── */
+.xp-sky { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: radial-gradient(110% 70% at 75% 0%, #0d1734 0%, transparent 62%), #05070d; }
+.xp-sky-arc {
+  position: absolute; left: -30%; right: -30%; top: calc(100% - var(--horizon, 104px)); height: 150%; border-radius: 50%;
+  background: #03050b; border-top: 1px solid rgba(160, 205, 255, .55);
+  box-shadow: 0 -1px 22px rgba(124, 212, 255, .35), 0 -50px 130px rgba(124, 170, 255, .16);
+}
+.xp-sky-gl { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s var(--ease-out); }
+.xp-sky-gl.gl-on { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='xp']:not(#_) {
+    & #top .shimmer { animation: none; background-position: 30% 50%; }
+    &.js [data-reveal], &.js [data-stagger] > * { filter: none; transform: none; }
+    & #faq details::details-content { transition: none; }
+  }
+}

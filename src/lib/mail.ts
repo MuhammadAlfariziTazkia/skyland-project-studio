@@ -1,5 +1,3 @@
-import { consultStrings } from '../i18n/consult';
-import { advisor } from '../i18n/advisor';
 import nodemailer from 'nodemailer';
 import tls from 'node:tls';
 import { env } from './env';
@@ -7,7 +5,8 @@ import pricing from '../../data/pricing.json';
 import { SITE } from '../config/site';
 import { PAGE_COPY, FEATURE_COPY, MULTIPLIER_COPY, SERVICE_COPY } from '../i18n/catalog';
 import { formatPrice, visiblePages, quotePriceText, type Quote, getTemplate, templateSelection } from './pricing';
-import type { Locale, OrderRequest } from './schemas';
+import type { BriefOrder, Locale, OrderRequest, ScopeOrder } from './schemas';
+import { foundationCopy, qtyText, serviceCopy, serviceKey, tierOf, type ScopeQuote } from './scope';
 import { THEMES } from './mockup/themes';
 
 /** The template items the price actually covers (unknown ids and orphan add-ons dropped, as the engine does). */
@@ -67,13 +66,8 @@ ${q.discounts
 <tr><td style="padding:10px 0;font-size:16px;font-weight:800">${label}</td><td style="text-align:right;font-size:18px;font-weight:800">${quotePriceText(q) || '—'}</td></tr></table>`;
 }
 
-function planHtml(o: OrderRequest, q:Quote, lang: Locale, forOwner = false) {
+function planHtml(o: OrderRequest, lang: Locale, forOwner = false) {
   const p = o.plan;
-  if (p.starter) {
-    const c=advisor(lang);
-    return h(c[p.starter.id]) + '<ul>' + [...p.flows.map(f=>f.does), ...p.assumptions].map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>'
-      + '<p>'+esc(consultStrings[lang].result.workdays(...q.workdays))+'</p>';
-  }
   const L =
     lang === 'ja' ? {flows:'機能',visitor:'訪問者',member:'会員',owner:'管理者',content:'ページ',featurePages:'機能ページ',memberArea:'会員ページ',admin:'管理画面',feats:'機能一覧',custom:'要相談',ass:'前提条件'} : lang === 'id'
       ? { flows: 'Yang bisa dilakukan', visitor: 'Pengunjung', member: 'Member', owner: 'Pemilik', content: 'Halaman konten (dihitung)', featurePages: 'Halaman yang ikut fitur', memberArea: 'Area member (setelah login)', admin: 'Panel admin', feats: 'Fitur', custom: 'Perlu diskusi', ass: 'Asumsi' }
@@ -107,7 +101,7 @@ export async function sendOrderEmails(o: OrderRequest, q: Quote, id: string, moc
   const from = `"${SITE.name}" <${env('GMAIL_USER')}>`;
   const c = o.contact;
   const waNum = c.whatsapp.replace(/\D/g, '').replace(/^0/, '62');
-  const typeName = o.plan.starter ? advisor('id')[o.plan.starter.id] : SERVICE_COPY[o.plan.serviceId].id.name;
+  const typeName = SERVICE_COPY[o.plan.serviceId].id.name;
   const TO_DISCUSS: Record<Locale, string> = { en: 'to discuss', id: 'perlu diskusi', ja: '要相談' };
   const totalText = quotePriceText(q) || TO_DISCUSS[o.locale];
   const choice = (k: keyof typeof MULTIPLIER_COPY, v: string) => MULTIPLIER_COPY[k].options[v].id.label;
@@ -126,7 +120,7 @@ ${h('Brief asli')}<p style="margin:0;font-size:14px;color:#33415e;background:#f7
 ${(o.answers??[]).map(t=>'<p>'+esc(t.prompt)+'<br>'+esc(t.answer)+'</p>').join('')}
 ${o.revision ? `${h('Permintaan revisi')}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(o.revision)}</p>` : ''}
 ${h('Ringkasan')}<table>${row('Jenis', typeName)}${row('Ringkasan', esc(o.plan.summary))}${row('Target', esc(o.plan.audience))}${o.plan.business ? row('Bisnis', esc(o.plan.business)) : ''}</table>
-${planHtml(o, q, 'id', true)}
+${planHtml(o, 'id', true)}
 ${h('Rincian harga')}${priceTable(q, 'id')}
 <p style="margin:20px 0 0;font-size:12.5px;color:#8a97b0">Lampiran: mockup homepage (buka file .html di browser) dan data konsultasi lengkap (.json).</p>
 </div>`);
@@ -144,7 +138,7 @@ ${h('Rincian harga')}${priceTable(q, 'id')}
       ? `We'll review your plan and contact you on WhatsApp or email within 1 business day to confirm the details and next steps. Your price is valid for ${q.validDays} days.`
       : `Kami akan meninjau rencana Anda dan menghubungi Anda lewat WhatsApp atau email dalam 1 hari kerja untuk konfirmasi detail dan langkah selanjutnya. Harga ini berlaku ${q.validDays} hari.`
   }</p>
-${planHtml(o, q, o.locale)}
+${planHtml(o, o.locale)}
 ${h(ja ? '料金の内訳' : en ? 'Price breakdown' : 'Rincian harga')}${priceTable(q, o.locale)}
 <p style="font-size:13px;color:#6a7894;line-height:1.6">${
     ja ? `着手時に${pay.down_payment_percent}％、承認後に${pay.final_payment_percent}％をお支払いください。ドメイン・サーバー・外部サービスは別料金です。` : pay.down_payment_percent === 0
@@ -172,4 +166,152 @@ ${h(ja ? '料金の内訳' : en ? 'Price breakdown' : 'Rincian harga')}${priceTa
     html: clientHtml,
     attachments: [attachments[0]],
   }).catch((err) => console.error('Client confirmation email failed', err));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Chat orders
+// ---------------------------------------------------------------------------------------------------------
+
+const waLink = (c: { name: string; whatsapp: string }, id: string) => {
+  const num = c.whatsapp.replace(/\D/g, '').replace(/^0/, '62');
+  return `<a href="https://wa.me/${num}?text=${encodeURIComponent(`Halo ${c.name}, saya Alfarizi dari Skyland. Terima kasih sudah menghubungi kami (${id}).`)}">${esc(c.whatsapp)}</a>`;
+};
+const contactTable = (c: ScopeOrder['contact'], id: string, extra: string) =>
+  `<table>${row('Nama', esc(c.name))}${c.company ? row('Perusahaan', esc(c.company)) : ''}${row('Email', `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`)}${row('WhatsApp', waLink(c, id))}${extra}</table>`;
+const transcript = (o: { brief: string; answers: { question: string; answer: string }[]; extra: string }, lang: Locale) => {
+  const L = { en: ['Your request', 'Extra notes'], id: ['Permintaan', 'Tambahan'], ja: ['ご依頼内容', '追加のご要望'] }[lang];
+  return `${h(L[0])}<p style="margin:0;font-size:14px;color:#33415e;background:#f7faff;border-radius:10px;padding:12px 14px">${nl2br(o.brief)}</p>
+${o.answers.map((a) => `<p style="margin:10px 0 0;font-size:13.5px"><span style="color:#6a7894">${esc(a.question)}</span><br><b>${esc(a.answer)}</b></p>`).join('')}
+${o.extra ? `${h(L[1])}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(o.extra)}</p>` : ''}`;
+};
+
+function scopeTable(o: ScopeOrder, selected: readonly string[], q: ScopeQuote, lang: Locale, forOwner: boolean) {
+  const L = {
+    en: { off: 'Not included (switched off)', total: 'Total', discuss: 'To be discussed', out: 'Not built automatically', alt: 'Instead', ass: 'Notes', features: 'Features we build', services: 'Content services' },
+    id: { off: 'Tidak termasuk (dimatikan)', total: 'Total', discuss: 'Perlu diskusi', out: 'Tidak kami kerjakan otomatis', alt: 'Sebagai gantinya', ass: 'Catatan', features: 'Fitur yang dibuat', services: 'Jasa konten' },
+    ja: { off: '含まない項目（オフ）', total: '合計', discuss: '要相談', out: '自動見積もりの対象外', alt: '代わりに', ass: '前提条件', features: '制作する機能', services: 'コンテンツ制作' },
+  }[lang];
+  const money = (n: number) => formatPrice(n, q.region);
+  const byKey = new Map(o.scope.items.map((i) => [i.key, i]));
+  const meta = (key: string) => {
+    if (!forOwner) return '';
+    if (key === 'foundation') return ` <code style="color:#8a97b0;font-size:11px">${q.lines[0].hours}j</code>`;
+    const svc = q.lines.find((l) => l.key === key && l.kind === 'service');
+    if (svc) return ` <code style="color:#8a97b0;font-size:11px">${svc.hours}j</code>`;
+    const i = byKey.get(key);
+    if (!i) return '';
+    const d = i.drivers;
+    return ` <code style="color:#8a97b0;font-size:11px">${(tierOf(i) ?? 'OVER').toUpperCase()} · ${i.anchor || 'drivers'} · s${d.screens} d${d.dataTypes} r${d.roles} w${d.workflow ? 1 : 0} x${d.external} b${d.rules}</code>`;
+  };
+  const group = (label: string) => `<tr><td colspan="2" style="padding:14px 0 4px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#8a97b0;font-weight:700">${label}</td></tr>`;
+  const firstService = q.lines.findIndex((l) => l.kind === 'service');
+  const lines = q.lines
+    .map((l, idx) => {
+      const detail = l.key === 'foundation' || l.kind === 'service' ? (l.kind === 'service' ? (l.detail ?? '') : foundationCopy(lang).detail) : (byKey.get(l.key)?.does ?? '');
+      const qty = l.qty ? ` · ${esc(qtyText(lang, l.qty))}` : '';
+      const head = idx === 1 && l.kind === 'feature' ? group(L.features) : idx === firstService ? group(L.services) : '';
+      return `${head}<tr><td style="padding:8px 0;border-bottom:1px solid #edf1f8;font-size:13.5px"><b>${esc(l.label)}</b>${qty}${meta(l.key)}<br><span style="color:#6a7894;font-size:12.5px">${esc(detail)}</span></td><td style="padding:8px 0;border-bottom:1px solid #edf1f8;text-align:right;font-size:13.5px;white-space:nowrap;vertical-align:top">${q.status === 'discuss' && !forOwner ? '' : money(l.amount)}</td></tr>`;
+    })
+    .join('');
+  const off = [
+    ...o.scope.items.filter((i) => !selected.includes(i.key)).map((i) => ({ key: i.key, name: i.name })),
+    ...o.scope.services.filter((s) => !selected.includes(serviceKey(s.kind))).map((s) => ({ key: serviceKey(s.kind), name: serviceCopy(s.kind, lang).label })),
+  ];
+  const totalText = q.status === 'discuss' ? L.discuss : money(q.total);
+  return `<table style="width:100%;border-collapse:collapse">${lines}
+${q.discounts.filter((d) => d.amount > 0).map((d) => `<tr><td style="padding:4px 0;font-size:13.5px;color:#16a36a">${esc(d.label)} (${d.percent}%)</td><td style="text-align:right;font-size:13.5px;color:#16a36a">−${money(d.amount)}</td></tr>`).join('')}
+<tr><td style="padding:10px 0;font-size:16px;font-weight:800">${L.total}</td><td style="text-align:right;font-size:18px;font-weight:800">${totalText}</td></tr></table>
+${off.length ? `${h(L.off)}<ul style="margin:0;padding-left:20px;font-size:13.5px;color:#6a7894">${off.map((i) => `<li>${esc(i.name)}${meta(i.key)}</li>`).join('')}</ul>` : ''}
+${o.scope.outOfScope.length ? `${h(L.out)}<ul style="margin:0;padding-left:20px;font-size:13.5px;color:#4a5876">${o.scope.outOfScope.map((x) => `<li><b>${esc(x.need)}</b>${x.required && forOwner ? ' <span style="color:#b45309">(wajib menurut klien)</span>' : ''}${x.alternative ? `<br>${L.alt}: ${esc(x.alternative)}` : ''}</li>`).join('')}</ul>` : ''}
+${o.scope.assumptions.length ? `${h(L.ass)}<ul style="margin:0;padding-left:20px;font-size:13.5px;color:#4a5876">${o.scope.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}`;
+}
+
+const paymentNote = (lang: Locale) => {
+  const pay = pricing.payment_terms;
+  return {
+    en: `Payment: ${pay.down_payment_percent}% to start, ${pay.final_payment_percent}% after you approve the finished website. Hosting, domain and third-party fees (such as a payment provider) are paid directly to those providers.`,
+    id: `Pembayaran: ${pay.down_payment_percent}% di awal, ${pay.final_payment_percent}% setelah Anda menyetujui website yang sudah jadi. Hosting, domain, dan biaya pihak ketiga (seperti penyedia pembayaran) dibayar langsung ke penyedianya.`,
+    ja: `着手時に${pay.down_payment_percent}％、完成・承認後に${pay.final_payment_percent}％をお支払いください。ドメイン・サーバー・決済サービスなどの外部料金は各社へ直接お支払いください。`,
+  }[lang];
+};
+
+const devSkip = (what: string, email: string) => {
+  if (import.meta.env.DEV && !env('GMAIL_APP_PASSWORD')) {
+    console.log(`[dev] Gmail not configured, skipping emails for ${what} to ${email}`);
+    return true;
+  }
+  return false;
+};
+
+export async function sendScopeEmails(o: ScopeOrder, selected: readonly string[], q: ScopeQuote, id: string, mockupHtml: string | null) {
+  const TO_DISCUSS: Record<Locale, string> = { en: 'to discuss', id: 'perlu diskusi', ja: '要相談' };
+  const totalText = q.status === 'discuss' ? TO_DISCUSS[o.locale] : formatPrice(q.total, q.region);
+  if (devSkip(`${id} (${q.status}: ${totalText})`, o.contact.email)) return;
+  const t = transport();
+  const owner = env('OWNER_EMAIL') || env('GMAIL_USER');
+  const from = `"${SITE.name}" <${env('GMAIL_USER')}>`;
+  const c = o.contact;
+  const json = { filename: `consultation-${id}.json`, content: JSON.stringify({ quoteId: id, createdAt: new Date().toISOString(), ...o, selected, quote: q }, null, 2), contentType: 'application/json' };
+  const mock = mockupHtml ? [{ filename: `mockup-${id}.html`, content: mockupHtml, contentType: 'text/html' }] : [];
+  const reasons = q.reasons;
+  const why = [
+    ...reasons.blocking.map((b) => `bidang ditolak: ${b}`),
+    ...reasons.required.map((r) => `kebutuhan wajib di luar layanan: ${r}`),
+    ...reasons.oversize.map((r) => `fitur terlalu besar: ${r}`),
+    ...(reasons.overMax ? ['di atas batas harga otomatis'] : []),
+  ];
+
+  const ownerHtml = box(`
+<div style="background:#2459e0;color:#fff;padding:20px 24px"><div style="font-size:12px;letter-spacing:.1em;opacity:.8">ORDER BARU (CHAT) · ${id}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${esc(o.scope.title)} — ${totalText}</div></div>
+<div style="padding:8px 24px 24px">
+${h('Kontak klien')}${contactTable(c, id, `${row('Bahasa / pasar', `${o.locale.toUpperCase()} / ${q.region} (${q.currency})`)}${row('Gaya', THEMES[o.theme].name.id)}${row('Estimasi', `${q.hours} jam · ${q.workdays[0]}–${q.workdays[1]} hari kerja`)}${o.promoCode ? row('Kode promo', esc(o.promoCode)) : ''}`)}
+${c.notes ? `${h('Catatan klien')}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(c.notes)}</p>` : ''}
+${why.length ? `<p style="margin:16px 0 0;padding:12px 14px;background:#fff7e6;border:1px solid #f5d9a8;border-radius:10px;font-size:13.5px">⚠️ Angka tidak ditampilkan ke klien: ${esc(why.join('; '))}.</p>` : ''}
+${transcript(o, 'id')}
+${h('Ringkasan')}<p style="margin:0;font-size:14px;color:#33415e">${esc(o.scope.summary)}</p>
+${h('Rincian fitur dan harga')}${scopeTable(o, selected, q, 'id', true)}
+<p style="margin:20px 0 0;font-size:12.5px;color:#8a97b0">Kode di samping fitur: tier · anchor · driver (s layar, d jenis data, r peran, w alur status, x layanan luar, b aturan). Lampiran: data konsultasi (.json)${mock.length ? ' dan contoh beranda (.html)' : ''}.</p>
+</div>`);
+  await t.sendMail({ from, to: owner, replyTo: `"${c.name}" <${c.email}>`, subject: `[Skyland] Order baru ${id}: ${o.scope.title} (${totalText})`, html: ownerHtml, attachments: [...mock, json] });
+
+  const lang = o.locale;
+  const T = {
+    en: { kicker: 'YOUR QUOTE', title: `Thanks, ${esc(c.name)}! We received your project.`, body: `We'll review it and contact you on WhatsApp or email within 1 business day. Your price is valid for ${q.validDays} days.`, breakdown: 'Features and price', subject: `Your Skyland quote ${id}: ${totalText}` },
+    id: { kicker: 'PENAWARAN ANDA', title: `Terima kasih, ${esc(c.name)}! Proyek Anda sudah kami terima.`, body: `Kami akan meninjaunya dan menghubungi Anda lewat WhatsApp atau email dalam 1 hari kerja. Harga ini berlaku ${q.validDays} hari.`, breakdown: 'Rincian fitur dan harga', subject: `Penawaran Skyland ${id}: ${totalText}` },
+    ja: { kicker: 'お見積もり', title: `${esc(c.name)} 様、お申し込みありがとうございます。`, body: `内容を確認し、1営業日以内にWhatsAppまたはメールでご連絡します。お見積もりの有効期間は${q.validDays}日です。`, breakdown: '機能と料金', subject: `Skyland お見積もり ${id} ${totalText}` },
+  }[lang];
+  const clientHtml = box(`
+<div style="background:#2459e0;color:#fff;padding:20px 24px"><div style="font-size:12px;letter-spacing:.1em;opacity:.8">${T.kicker} · ${id}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${T.title}</div></div>
+<div style="padding:8px 24px 24px">
+<p style="font-size:14.5px;line-height:1.6;color:#33415e">${T.body}</p>
+${h(esc(o.scope.title))}<p style="margin:0;font-size:14px;color:#33415e">${esc(o.scope.summary)}</p>
+${h(T.breakdown)}${scopeTable(o, selected, q, lang, false)}
+<p style="font-size:13px;color:#6a7894;line-height:1.6">${paymentNote(lang)}</p>
+<p style="font-size:14px;margin-top:20px">— Muhammad Alfarizi Tazkia<br><span style="color:#6a7894">${SITE.name}</span></p>
+</div>`);
+  // The owner already has the order; a failed confirmation must not fail the request.
+  await t.sendMail({ from, to: `"${c.name}" <${c.email}>`, replyTo: owner, subject: T.subject, html: clientHtml, attachments: mock }).catch((err) => console.error('Client confirmation email failed', err));
+}
+
+export async function sendBriefEmails(o: BriefOrder, id: string) {
+  if (devSkip(`${id} (brief only)`, o.contact.email)) return;
+  const t = transport();
+  const owner = env('OWNER_EMAIL') || env('GMAIL_USER');
+  const from = `"${SITE.name}" <${env('GMAIL_USER')}>`;
+  const c = o.contact;
+  const ownerHtml = box(`
+<div style="background:#2459e0;color:#fff;padding:20px 24px"><div style="font-size:12px;letter-spacing:.1em;opacity:.8">BRIEF TANPA HARGA · ${id}</div><div style="font-size:20px;font-weight:800;margin-top:4px">Rincian otomatis gagal dibuat — perlu dihitung manual</div></div>
+<div style="padding:8px 24px 24px">
+${h('Kontak klien')}${contactTable(c, id, `${row('Bahasa / pasar', `${o.locale.toUpperCase()} / ${o.region}`)}${row('Gaya', THEMES[o.theme].name.id)}`)}
+${c.notes ? `${h('Catatan klien')}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(c.notes)}</p>` : ''}
+${transcript(o, 'id')}
+</div>`);
+  await t.sendMail({ from, to: owner, replyTo: `"${c.name}" <${c.email}>`, subject: `[Skyland] Brief baru ${id} (tanpa harga)`, html: ownerHtml });
+  const T = {
+    en: ['We received your request', `Thanks, ${esc(c.name)}. We'll work out the features and price ourselves and contact you within 1 business day.`, `Skyland: we received your request ${id}`],
+    id: ['Permintaan Anda sudah kami terima', `Terima kasih, ${esc(c.name)}. Kami akan menyusun rincian fitur dan harganya, lalu menghubungi Anda dalam 1 hari kerja.`, `Skyland: permintaan ${id} sudah kami terima`],
+    ja: ['ご依頼を受け付けました', `${esc(c.name)} 様、ありがとうございます。機能と料金をこちらでまとめ、1営業日以内にご連絡します。`, `Skyland：ご依頼 ${id} を受け付けました`],
+  }[o.locale];
+  const clientHtml = box(`<div style="background:#2459e0;color:#fff;padding:20px 24px"><div style="font-size:12px;letter-spacing:.1em;opacity:.8">${id}</div><div style="font-size:20px;font-weight:800;margin-top:4px">${T[0]}</div></div><div style="padding:8px 24px 24px"><p style="font-size:14.5px;line-height:1.6;color:#33415e">${T[1]}</p>${transcript(o, o.locale)}<p style="font-size:14px;margin-top:20px">— Muhammad Alfarizi Tazkia<br><span style="color:#6a7894">${SITE.name}</span></p></div>`);
+  await t.sendMail({ from, to: `"${c.name}" <${c.email}>`, replyTo: owner, subject: T[2], html: clientHtml }).catch((err) => console.error('Client confirmation email failed', err));
 }

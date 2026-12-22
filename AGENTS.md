@@ -8,12 +8,13 @@ file ini. Baca pada awal sesi, termasuk setelah konteks chat berganti.
 Skyland adalah website jasa pembuatan website milik Muhammad Alfarizi Tazkia,
 studio remote dari Kanagawa, Jepang untuk Indonesia dan pasar global.
 Produk repository ini: landing page bilingual, halaman layanan SEO, dan
-konsultan AI gratis → rencana website → mockup homepage → penawaran → email order.
+konsultan chat AI gratis → pertanyaan kunci satu per satu → rincian fitur dengan
+invoice dinamis (toggle per fitur, mockup opsional) → email order.
 Pembangunan website pesanan klien berlangsung di luar aplikasi ini.
 
 - Astro 5 + TypeScript strict; halaman utama diprerender.
 - Preact hanya untuk konsultan (`client:load`); bukan aplikasi React/Next.js.
-- Empat API POST di `src/pages/api/` berjalan sebagai fungsi Vercel.
+- Empat API POST di `src/pages/api/` (`chat`, `mockup`, `promo`, `order`).
 - OpenAI Chat Completions via `fetch`, Structured Outputs; tanpa SDK.
 - Nodemailer/Gmail SMTP; tanpa database, auth, payment checkout, atau queue.
 - EN `/`, ID `/id/`, JA `/ja/`. Bahasa dideteksi dari perangkat; pasar harga
@@ -38,6 +39,12 @@ ini; instruksi terbaru pemilik menentukan perilaku yang diinginkan.
 
 - AI tidak menerima atau membuat harga. `data/pricing.json` + `quote()` dalam
   `src/lib/pricing.ts` menentukan harga, diskon, serta estimasi hari kerja.
+- Jalur chat: AI PM hanya memberi `anchor` atau `drivers` kompleksitas per fitur;
+  `src/lib/scope.ts` mengubahnya menjadi tier → jam → harga dari `pricing.json →
+  rubric` ([standar rubrik](docs/PRICING_RUBRIC.md)). Server memverifikasi tanda
+  tangan HMAC scope, menjalankan closure dependensi, lalu menghitung ulang.
+- Fitur di scope harus modular: mematikan prasyarat ikut mematikan yang
+  membutuhkannya (`resolveSelection`), dipakai sama di browser dan server.
 - Jangan menerima total/percent diskon dari browser sebagai otoritas order.
   `src/lib/promo.ts` memvalidasi kode promo lagi di server.
 - Gunakan `PRICING`/helper harga untuk nilai yang dipengaruhi override env;
@@ -50,8 +57,9 @@ ini; instruksi terbaru pemilik menentukan perilaku yang diinginkan.
 - UI, preview, email, dan konten marketing harus konsisten dengan harga.
 - Perubahan teks/katalog harus menjaga pasangan EN dan ID serta mapping ID/slug.
 - Gunakan renderer mockup yang sama di browser dan server; escape teks klien/AI.
-- `PlanSchema` menerima rencana lama melalui default/transform. Pertimbangkan
-  migrasi `skyland-consult-v2` sebelum mengganti ID atau kontrak state.
+- `PlanSchema` menerima rencana lama melalui default/transform. State chat ada di
+  `localStorage['skyland-chat-v1']`; `load()` memvalidasi ulang setiap bagian.
+  Pertimbangkan migrasi sebelum mengganti ID atau kontrak state.
 - Secret hanya di server: `env.ts`, `openai.ts`, `mail.ts`, `promo.ts`,
   `quote-id.ts`. Jangan impor modul tersebut ke island/browser.
 - Harga disebut **satu kali** per halaman, dari pasar perangkat lewat
@@ -67,15 +75,17 @@ ini; instruksi terbaru pemilik menentukan perilaku yang diinginkan.
 | --- | --- |
 | Harga/paket/diskon | `data/pricing.json`, `src/lib/pricing.ts`, `tests/pricing.test.ts` |
 | Fitur/jenis halaman baru | JSON → `src/i18n/catalog.ts` → schema/prompt → UI/test |
-| State/alur konsultasi | `src/components/consult/Consultant.tsx`, `PlanStep.tsx` |
-| Prompt/respons AI | `src/lib/openai.ts`, `src/lib/schemas.ts` |
+| State/alur konsultasi | `src/components/chat/ChatConsultant.tsx`, `src/i18n/chat.ts` |
+| Harga fitur chat (rubrik) | `data/pricing.json → rubric`, `src/lib/scope.ts`, `tests/scope.test.ts` |
+| Prompt/respons AI | `src/lib/openai.ts`, `src/lib/schemas.ts`, `src/pages/api/chat.ts` |
 | Email/order | `src/pages/api/order.ts`, `src/lib/mail.ts`, `src/lib/quote-id.ts` |
 | Landing/konten | `src/components/landing/`, `src/i18n/en.ts`, `src/i18n/id.ts`, `src/i18n/ja.ts` |
-| Pasar harga di UI | `src/components/useMarket.ts` — satu-satunya jalur island; jangan panggil `marketFromClient()` langsung |
+| Pasar harga di UI | `src/components/useMarket.ts` — satu-satunya jalur island; jangan panggil `marketFromClient()` langsung. `PUBLIC_TEST_MARKET` memaksa pasar hanya di dev |
 | Pemilih bahasa | `Header.astro`, `src/components/FlagIcon.astro`; pertahankan `data-lang-switch` + `hreflang` |
 | URL/SEO | `src/i18n/routes.ts`, `Seo.astro`, `src/lib/jsonld.ts` |
 | Tema/mockup | `src/lib/mockup/themes.ts`, `render.ts`, `MockupFrame.tsx` |
-| Styling | `src/styles/global.css`, `src/components/consult/consult.css`, scoped Astro CSS |
+| Styling | `src/styles/global.css`, `src/components/chat/chat.css`, `src/components/consult/consult.css`, scoped Astro CSS |
+| Experimental mode (Light ↔ xp) | `src/styles/experimental.css`, `src/lib/theme.ts`, `src/components/xp/`, `src/scripts/theme.ts`, `scripts/check-xp.mjs` — permukaan baru: pakai token, atau tambah override di `experimental.css` |
 | Konsep portfolio | `public/samples/`, `Concepts.astro`, `scripts/capture-portfolio.mjs`, `scripts/fetch-sample-photos.mjs` |
 
 `public/samples/*` adalah demo HTML terpisah dengan runtime React 18 dari CDN.
@@ -93,6 +103,7 @@ root adalah artefak desain/referensi; rute aktif berasal dari `src/pages/` dan
    `npm run build`. Perubahan alur/visual juga diverifikasi di browser EN/ID.
 6. Script `scripts/e2e-consult.mjs` **mengirim order**. Gunakan dev fixture tanpa
    kredensial OpenAI/SMTP untuk uji otomatis; `.env.local` dapat mengalahkan `.env`.
+   `scripts/check-chat.mjs` memeriksa tiga pasar dan fallback tanpa mengirim order.
 7. Laporkan hasil aktual dan batas verifikasi. Jangan menyebut log screenshot
    sebagai assertion lengkap atau fixture sebagai pengujian OpenAI/SMTP nyata.
 8. Perbarui dokumen yang terkena perubahan; catat konteks lanjutan menggunakan

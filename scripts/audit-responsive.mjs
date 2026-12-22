@@ -1,8 +1,8 @@
-// Responsive audit: walks every page (and every consultant step) at several widths and reports
+// Responsive audit: walks every page (and the chat's invoice states) at several widths and reports
 // horizontal overflow, elements wider than the viewport, small tap targets and clipped text.
 // Usage: node scripts/audit-responsive.mjs http://localhost:4321 [--shots] [--no-consult]
 //        PAGES=/a/,/b/ node scripts/audit-responsive.mjs …   audits just those paths
-// The consultant steps need .shots/plan.json + .shots/mockup.json; --no-consult skips them,
+// The chat states need .shots/plan.json + .shots/mockup.json (a catalog Plan and a Mockup); --no-consult skips them,
 // which is what you want when auditing only the concept demos under /samples/.
 import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -58,9 +58,9 @@ const audit = (touchMax = 900) => {
 // Fixtures are only needed for the consultant walk, so they are read lazily.
 const plan = noConsult ? null : JSON.parse(readFileSync('.shots/plan.json', 'utf8'));
 const mockup = noConsult ? null : JSON.parse(readFileSync('.shots/mockup.json', 'utf8'));
-const key = plan && JSON.stringify([plan.serviceId, plan.pages.map((p) => p.name), plan.features.map((f) => f.id)]);
-const contact = { name: 'Tes Klien', email: 'a@b.co', whatsapp: '+62 812 3456 7890', company: '', notes: '', consent: true };
-const STEPS = ['describe', 'plan', 'theme', 'result', 'order'];
+const contact = { name: 'Tes Klien', email: 'a@b.co', whatsapp: '+62 812 3456 7890', company: '', notes: '', consent: false };
+// Seeded the way a concept page hands over (src/components/concept/handoff.ts), so no AI call is made.
+const STEPS = { invoice: {}, mockup: { showMockup: true }, contact: { ordering: true } };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' });
 let problems = 0;
@@ -115,14 +115,15 @@ for (const w of WIDTHS) {
     report(`${w}px ${path}`, await page.evaluate(audit));
     if (shots) await page.screenshot({ path: `.shots/audit-${w}-${path.replace(/\W+/g, '_')}.png`, fullPage: true });
   }
-  // consultant steps, state injected so no AI calls are needed
-  for (const step of noConsult ? [] : STEPS) {
+  // chat invoice states, state injected so no AI calls are needed
+  for (const [step, extra] of noConsult ? [] : Object.entries(STEPS)) {
     await page.goto(base + '/consult/', { waitUntil: 'networkidle' });
-    await page.evaluate(([plan, mockup, key, step, contact]) => {
-      localStorage.setItem('skyland-consult-v2', JSON.stringify({ step, plan, mockup, mockupKey: key, theme: 'elegant', description: 'Coffee shop in Bandung with online ordering for pickup.', contact }));
-    }, [plan, mockup, key, step, contact]);
+    await page.evaluate(([plan, mockup, extra, contact]) => {
+      const catalog = { name: 'Bean & Co', back: '/', description: 'Coffee shop in Bandung with online ordering for pickup.', plan, mockup, theme: 'elegant', choices: { design: 'template', content: 'ready', timeline: 'normal' } };
+      localStorage.setItem('skyland-chat-v1', JSON.stringify({ catalog, contact, ...extra }));
+    }, [plan, mockup, extra, contact]);
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('.cs-card', { timeout: 15000 });
+    await page.waitForSelector('.inv', { timeout: 15000 });
     await page.waitForTimeout(400);
     report(`${w}px consult:${step}`, await page.evaluate(audit));
     if (shots) await page.screenshot({ path: `.shots/audit-${w}-step-${step}.png`, fullPage: true });

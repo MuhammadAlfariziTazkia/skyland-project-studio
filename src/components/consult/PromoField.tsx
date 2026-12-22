@@ -8,10 +8,12 @@ interface Props {
   /** Resolves false when the code is unknown; the discount itself is always looked up server-side. */
   onApply: (code: string) => Promise<boolean>;
   onRemove: () => void;
+  /** Show the code input straight away, with its question as a label, instead of behind a link. */
+  defaultOpen?: boolean;
 }
 
-export function PromoField({ t, promo, onApply, onRemove }: Props) {
-  const [open, setOpen] = useState(false);
+export function PromoField({ t, promo, onApply, onRemove, defaultOpen = false }: Props) {
+  const [open, setOpen] = useState(defaultOpen);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState(false);
@@ -48,6 +50,7 @@ export function PromoField({ t, promo, onApply, onRemove }: Props) {
         if (!ok) setBad(true);
       }}
     >
+      {defaultOpen && <span class="promo-label">{t.result.promoAsk}</span>}
       <div class="promo-row">
         <input
           type="text"

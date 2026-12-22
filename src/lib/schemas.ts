@@ -68,24 +68,7 @@ export const QuestionSchema = z.object({
 });
 
 // `features` are switched on; `suggestions` are optional extras shown switched off (the client moves items between them).
-export const STARTERS = ['profile', 'wa', 'manual'] as const;
-export type Starter = (typeof STARTERS)[number];
-export const INTENTS = [...STARTERS, 'unknown', 'travel', 'booking', 'shop', 'auto', 'external', 'checkout', 'other'] as const;
-export const NeedsSchema = z.object({
-  intent: z.enum(INTENTS),
-  payment: z.enum(['unknown','later','online']),
-  items: z.number().int().min(0).max(1000000),
-  content: z.enum(['ready','partial','none']),
-  timeline: z.enum(['normal','priority','rush']),
-  design: z.enum(['template','semi_custom','full_custom']),
-  extra: z.boolean(),
-  theme: z.enum(THEME_IDS).optional(),
-});
-export type Needs = z.infer<typeof NeedsSchema>;
 const PlanObject = z.object({
-  starter: z.object({
-    id: z.enum(STARTERS), version: z.number().int().positive(), items: NeedsSchema.shape.items,
-  }).strict().optional(),
   serviceId: z.enum(SERVICE_IDS),
   projectName: text(80),
   summary: text(600),
@@ -172,39 +155,142 @@ export const MockupSchema = z.object({
 });
 export type Mockup = z.output<typeof MockupSchema>;
 
-const AnswersSchema = z.array(z.object({prompt:text(240),answer:text(300)})).max(3);
-export const PlanRequestSchema = z.discriminatedUnion('mode', [
+// ---------------------------------------------------------------------------------------------------------
+// Chat consultation
+// ---------------------------------------------------------------------------------------------------------
+
+export const MAX_QUESTIONS = pricing.rubric.max_questions;
+const themeList = z
+  .array(z.string())
+  .catch([])
+  .transform((a) => a.filter((id): id is ThemeId => (THEME_IDS as readonly string[]).includes(id)).slice(0, 3));
+
+/** One key question from the freelancer step. `askIf` shows it only after a given answer to an earlier one. */
+export const InterviewQuestionSchema = z.object({
+  id: z.string().trim().min(1).max(20),
+  text: z.string().trim().min(1).transform((s) => s.slice(0, 220)),
+  options: z
+    .array(z.object({ label: z.string().trim().min(1).transform((s) => s.slice(0, 80)), hint: text(160).catch(''), recommended: z.boolean().catch(false) }))
+    .min(2)
+    .transform((a) => a.slice(0, 4)),
+  askIf: z
+    .object({ question: z.string().trim().max(20), options: list(z.number().int().min(0).max(3), 4) })
+    .nullable()
+    .catch(null),
+});
+export type InterviewQuestion = z.output<typeof InterviewQuestionSchema>;
+
+/** What the freelancer still has to learn before quoting: one dimension of the build and the open gap in it. */
+export const UnknownSchema = z.object({ dimension: text(40), gap: text(200) });
+export type Unknown = z.output<typeof UnknownSchema>;
+
+const questionList = (max: number) =>
+  z
+    .array(z.unknown())
+    .catch([])
+    .transform((a) => a.flatMap((q) => { const r = InterviewQuestionSchema.safeParse(q); return r.success ? [r.data] : []; }).slice(0, max));
+
+export const InterviewSchema = z.object({
+  understanding: text(400),
+  projectName: text(80),
+  styles: themeList,
+  // Reasoning the model writes before its questions. Kept for the follow-up round, never shown.
+  unknowns: list(UnknownSchema, 12).catch([]),
+  // Questions that fail to parse are dropped rather than failing the whole interview.
+  questions: questionList(MAX_QUESTIONS),
+});
+export type Interview = z.output<typeof InterviewSchema>;
+
+/** The one follow-up round: gaps the answers left open, and at most 3 extra questions (none when ready). */
+export const FOLLOWUP_MAX = 3;
+export const FollowupSchema = z.object({
+  stillOpen: list(text(200), 6).catch([]),
+  questions: questionList(FOLLOWUP_MAX),
+});
+export type Followup = z.output<typeof FollowupSchema>;
+
+const count = (max: number) => z.number().int().min(0).max(max).catch(0);
+export const DriversSchema = z.object({
+  screens: count(20),
+  dataTypes: count(10),
+  roles: count(5),
+  workflow: z.boolean().catch(false),
+  external: count(5),
+  rules: count(10),
+});
+export const ScopeItemSchema = z.object({
+  key: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).transform((s) => s.slice(0, 80)),
+  does: text(240),
+  anchor: z.string().trim().max(40).catch(''),
+  drivers: DriversSchema,
+  requires: list(z.string().trim().max(60), 6).catch([]),
+  recommended: z.boolean().catch(true),
+  external: z.boolean().catch(false),
+  qty: z.number().int().min(0).max(100).catch(0).default(0),
+});
+export const ScopeServiceSchema = z.object({
+  kind: z.enum(['copywriting', 'visual_assets', 'content_entry', 'simple_logo']),
+  qty: z.number().int().min(0).max(1000).catch(0),
+  reason: text(160).catch(''),
+});
+/**
+ * The product-manager breakdown. Structural only: call `sanitizeScope()` (src/lib/scope.ts) on fresh AI output
+ * before it is signed, so dependency edges are valid. A signed scope is already sanitized.
+ */
+export const ScopeSchema = z.object({
+  version: z.number().int().min(1).catch(1),
+  title: text(80),
+  summary: text(400),
+  items: z.array(ScopeItemSchema).min(1).max(pricing.rubric.max_items),
+  outOfScope: list(z.object({ need: text(160), required: z.boolean().catch(false), alternative: text(240) }), 4).catch([]),
+  assumptions: list(text(200), 5).catch([]),
+  pages: list(text(40), 6).catch([]),
+  // Scopes from before content services (and AI output that drops a malformed entry) still parse.
+  services: z
+    .array(z.unknown())
+    .catch([])
+    .default([])
+    .transform((a) => a.flatMap((x) => { const r = ScopeServiceSchema.safeParse(x); return r.success ? [r.data] : []; }).slice(0, 4)),
+});
+
+/** What the visitor answered, in their own words or as the label of the option they picked. */
+export const AnswerSchema = z.object({ question: text(240), answer: text(400) });
+const Answers = z.array(AnswerSchema).max(MAX_QUESTIONS + FOLLOWUP_MAX + 2);
+
+export const ChatRequestSchema = z.discriminatedUnion('mode', [
   z.object({
-    mode: z.literal('consult'),
-    answers: AnswersSchema.default([]),
+    mode: z.literal('interview'),
     locale: z.enum(LOCALES),
-    description: z.string().trim().min(1).max(1500),
-    reference: text(200).optional().default(''),
-    website: z.string().max(0).optional(),
-    turnstileToken: z.string().max(2048).optional(),
-  }),
-  z.object({
-    mode: z.literal('create'),
-    locale: z.enum(LOCALES),
-    description: z.string().trim().min(1).max(1500),
-    reference: text(200).optional().default(''),
+    brief: z.string().trim().min(1).max(1500),
     website: z.string().max(0).optional(), // honeypot
     turnstileToken: z.string().max(2048).optional(),
   }),
   z.object({
-    mode: z.literal('revise'),
+    mode: z.literal('followup'),
     locale: z.enum(LOCALES),
-    description: text(1500),
-    plan: PlanSchema,
-    instruction: z.string().trim().min(3).max(800),
+    brief: z.string().trim().min(1).max(1500),
+    understanding: text(400).optional().default(''),
+    unknowns: list(UnknownSchema, 12).catch([]).default([]),
+    answers: Answers.default([]),
     website: z.string().max(0).optional(),
-    turnstileToken: z.string().max(2048).optional(),
+  }),
+  z.object({
+    mode: z.literal('scope'),
+    locale: z.enum(LOCALES),
+    brief: z.string().trim().min(1).max(1500),
+    understanding: text(400).optional().default(''),
+    answers: Answers.default([]),
+    extra: text(800).optional().default(''),
+    website: z.string().max(0).optional(),
   }),
 ]);
 
 export const MockupRequestSchema = z.object({
   locale: z.enum(LOCALES),
-  plan: PlanSchema,
+  // The chat sends its scope; a concept page hand-off still carries a catalog plan.
+  plan: PlanSchema.optional(),
+  scope: ScopeSchema.optional(),
   theme: z.enum(THEME_IDS).optional(), // ignored: the copy is style-independent
   description: text(1500),
 });
@@ -222,14 +308,18 @@ export const ContactSchema = z.object({
 });
 export type Contact = z.infer<typeof ContactSchema>;
 
+const Reviewed = z.object({ total: z.number().nonnegative(), totalHigh: z.number().nonnegative().optional(), status: z.enum(['fixed', 'range', 'discuss']), currency: z.enum(CURRENCIES) });
+
+/** An order from a catalog plan: the concept pages and the template price list, priced by `quote()`. */
 export const OrderRequestSchema = z.object({
+  kind: z.literal('plan'),
   locale: z.enum(LOCALES),
   choices: ChoicesSchema,
   description: text(1500),
   revision: text(800).optional().default(''),
-  answers: AnswersSchema.optional(),
+  answers: z.array(z.object({ prompt: text(240), answer: text(300) })).max(3).optional(),
   // Detect a stale screen. The server still computes the price independently.
-  reviewed: z.object({total:z.number().nonnegative(), totalHigh:z.number().nonnegative().optional(), status:z.enum(['fixed','range','discuss']), currency:z.enum(CURRENCIES)}).optional(),
+  reviewed: Reviewed.optional(),
   plan: PlanSchema,
   theme: z.enum(THEME_IDS),
   mockup: MockupSchema,
@@ -237,3 +327,39 @@ export const OrderRequestSchema = z.object({
   website: z.string().max(0).optional(),
 });
 export type OrderRequest = z.infer<typeof OrderRequestSchema>;
+
+/** An order from the chat: a signed scope, the items the visitor left on, priced by `scopeQuote()`. */
+export const ScopeOrderSchema = z.object({
+  kind: z.literal('scope'),
+  locale: z.enum(LOCALES),
+  region: z.enum(REGIONS),
+  promoCode: z.string().trim().max(32).optional().default(''),
+  brief: text(1500),
+  answers: Answers.default([]),
+  extra: text(800).optional().default(''),
+  scope: ScopeSchema,
+  sig: z.string().regex(/^[a-f0-9]{64}$/),
+  selected: z.array(z.string().max(60)).max(pricing.rubric.max_items + pricing.rubric.services.length),
+  theme: z.enum(THEME_IDS),
+  mockup: MockupSchema.nullable().optional(),
+  reviewed: Reviewed,
+  contact: ContactSchema,
+  website: z.string().max(0).optional(),
+});
+export type ScopeOrder = z.infer<typeof ScopeOrderSchema>;
+
+/** The fallback when no breakdown could be made: the brief and answers reach the owner without a price. */
+export const BriefOrderSchema = z.object({
+  kind: z.literal('brief'),
+  locale: z.enum(LOCALES),
+  region: z.enum(REGIONS),
+  brief: text(1500),
+  answers: Answers.default([]),
+  extra: text(800).optional().default(''),
+  theme: z.enum(THEME_IDS),
+  contact: ContactSchema,
+  website: z.string().max(0).optional(),
+});
+export type BriefOrder = z.infer<typeof BriefOrderSchema>;
+
+export const AnyOrderSchema = z.discriminatedUnion('kind', [OrderRequestSchema, ScopeOrderSchema, BriefOrderSchema]);

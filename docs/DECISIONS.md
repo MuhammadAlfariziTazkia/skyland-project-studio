@@ -154,7 +154,8 @@ teknis; lihat [riset harga 05](PRICING_RESEARCH_05_COMMERCIAL.md) bagian 4.
 ## D-15 — Satu diskon, dan DP 30%
 
 Founding dan promo tidak lagi menumpuk: yang dipakai adalah persentase terbesar,
-dibatasi `max_discount_percent` 10. Pasar dalam `no_discount_markets` tidak
+dibatasi `max_discount_percent` 10. (Diperbarui D-32: kini `no_founding_markets`,
+hanya menahan founding; kode promo berlaku di ID.) Pasar dalam `no_discount_markets` tidak
 mendapat diskon. `down_payment_percent` menjadi 30.
 
 **Mengapa.** Founding 20% + promo 20% = 40% menghasilkan sekitar sepertiga upah
@@ -443,6 +444,180 @@ Pilot ID memakai pembanding pasar dengan batas biaya tersendiri, pengecualian
 terbatas terhadap D-12. Harga rendah hanya untuk lingkup baku berversi yang
 divalidasi ulang di server. Perubahan kebutuhan membatalkan preview dan
 persetujuan lama. Lihat [aturan dan sakelar pilot](DOMAIN_PRICING.md).
+
+**Status: diganti** oleh [D-30](#d-30--konsultasi-chat-dengan-harga-per-fitur-dari-rubrik)
+(22 Desember 2026). Paket pilot, `starter.ts`, dan konsultan berlangkah dihapus.
+
+## D-30 — Konsultasi chat dengan harga per fitur dari rubrik
+
+**Tanggal:** 22 Desember 2026. **Status:** diterapkan.
+
+**Masalah.** Konsultan berlangkah (deskripsi → penawaran → editor rencana →
+tema + tiga pengali → mockup → order) terasa seperti formulir panjang dan
+membingungkan pengunjung awam. Brief nyata biasanya satu kalimat, sehingga harga
+dari katalog sering tidak akurat, dan harga katalog ID (sekitar Rp93.000/jam)
+terasa mahal untuk proyek sederhana.
+
+**Pilihan pemilik.**
+
+1. Alur menjadi chat: brief → AI freelancer menanyakan pertanyaan kunci satu per
+   satu (pilihan berbobot + jawaban sendiri) → "ada yang mau ditambahkan?" →
+   pilih nuansa tampilan → AI product manager memecah fitur modular → invoice
+   dinamis dengan toggle per fitur, promo, lalu kontak dan order.
+2. **AI memilih level, kode menghitung.** AI hanya memberi anchor atau driver
+   kompleksitas per fitur; `src/lib/scope.ts` menghitung harga dari
+   `pricing.json → rubric`. Invariant "AI tidak membuat harga" tetap berlaku.
+3. Tarif chat ID **Rp50.000/jam** (dekat tarif ekuivalen riset Rp48.276/jam);
+   JP ¥3.150 dan GLOBAL $27 sama dengan katalog. Ini pengecualian terhadap D-12
+   untuk jalur chat.
+4. Mockup menjadi **opsional** di invoice; order tidak mewajibkannya.
+5. Migrasi **bertahap**: chat menggantikan konsultan dan pilot. Halaman konsep
+   dan harga "mulai dari" JP/GLOBAL tetap memakai katalog; tombol pesan di
+   halaman konsep masuk ke chat dengan invoice katalog read-only.
+
+**Keputusan teknis turunan.**
+
+- Status chat hanya `fixed` dan `discuss`; `range` tidak dipakai karena driver
+  sudah membuat ukuran eksplisit, dan kebutuhan yang tidak terukur menjadi
+  `outOfScope` atau `discuss`.
+- Scope ditandatangani HMAC (`QUOTE_SECRET`) saat dibuat; order memverifikasi
+  tanda tangan dan menghitung ulang, tanpa database.
+- Dependensi fitur eksplisit (`requires`) dengan closure yang sama di browser
+  dan server, supaya toggle tidak pernah menghasilkan kombinasi yang tidak bisa
+  dikerjakan.
+- Harga "mulai dari" ID dan demo How It Works dihitung dari rubrik
+  (`rubric.entry`) agar marketing ID sama dengan hasil chat.
+- Diskon chat memakai `discountRule()` yang sama dengan lantai = harga dasar
+  website dan langkah pembulatan `catalog_round`.
+
+**Alternatif yang ditolak.** AI menuliskan harga langsung (tidak konsisten antar
+percakapan, melanggar invariant); harga rentang di chat (membingungkan, tidak
+bisa langsung dipesan); memindahkan katalog seluruhnya sekaligus (berisiko pada
+halaman konsep/template yang sudah teruji).
+
+**Konsekuensi.** Untuk lingkup kecil, harga "mulai dari" JP/GLOBAL (katalog)
+bisa lebih tinggi daripada hasil chat sampai katalog ikut pindah. Kualitas
+pertanyaan dan pemecahan fitur bergantung pada model; fixture hanya menguji
+alur. File: `data/pricing.json → rubric`, `src/lib/scope.ts`,
+`src/lib/openai.ts`, `src/pages/api/chat.ts`, `src/pages/api/order.ts`,
+`src/components/chat/`, `src/i18n/chat.ts`. Validasi: `tests/scope.test.ts`,
+`tests/prompt.test.ts`, `scripts/e2e-consult.mjs`, `scripts/check-chat.mjs`.
+Standar lengkap: [PRICING_RUBRIC.md](PRICING_RUBRIC.md).
+
+**Revisi rubrik v2 (22 Desember 2026, hari yang sama).** Simulasi model nyata
+pada tiga brief yang diberi patokan harga lebih dulu (company profile, listing
+properti, bimbel) menunjukkan item statis kecil terlalu mahal dan anchor ganda
+menggandakan harga. Diubah: XS 1 jam, S 3 jam, `info_pages` ≤6 halaman (anchor
+4–6 halaman dihapus), `member_login` M, anchor non-`repeatable` dihitung sekali
+oleh `sanitizeScope()`. Hasil: 950rb / 1,55 jt / 2,8 jt, identik di 3 run
+per kasus. Rincian di [PRICING_RUBRIC.md](PRICING_RUBRIC.md#simulasi-22-desember-2026-model-nyata).
+
+## D-31 — Experimental mode: tampilan kedua, bukan dark mode
+
+**Tanggal:** 23 Desember 2026. **Status:** diterapkan (belum di-commit).
+
+**Masalah.** Pemilik ingin situs ini sekaligus memamerkan kemampuan studio:
+versi gelap, futuristik, dan 3D dengan animasi halus, tetapi tetap elegan dan
+tidak berlebihan. Pilihannya **Light ↔ Experimental**, bukan light/dark biasa,
+dan pengunjung baru diajak mencobanya.
+
+**Pilihan pemilik.** Hero 3D berupa *website yang terurai* (wireframe → desain →
+live) yang menyatu saat di-scroll. Mode berlaku di seluruh situs: efek 3D penuh
+di landing, tema gelap + animasi ringan di halaman lain. Ajakan berupa kartu
+kecil + pulse di toggle, **sekali per perangkat**. OS dark mode **tidak**
+mengaktifkannya; Light tetap default.
+
+**Keputusan teknis.**
+
+- Konsep "studionya gelap, karyanya menyala": preview (`.browser`, mockup,
+  swatch) memakai token Light kembali di dalam mode gelap.
+- Pilihan disimpan di `localStorage['skyland-theme']` dan dipasang oleh inline
+  script di `<head>` `Base.astro` sebelum paint, karena halaman diprerender.
+  Kunci itu disalin manual dari `src/lib/theme.ts`; `tests/theme.test.ts`
+  menjaga keduanya tetap sama.
+- Semua override ada di `src/styles/experimental.css` di bawah prefix
+  `html[data-theme='xp']:not(#_)`. Astro menambahkan atribut scope ke **setiap**
+  bagian selector, sehingga prefix tanpa bobot id kalah dari selector komponen
+  yang dalam. `:not(#_)` memberi bobot id tanpa `!important` dan tanpa mengubah
+  komponen.
+- 3D memakai CSS 3D (teks tajam, tanpa library). Langit horizon memakai satu
+  shader WebGL mentah (setengah resolusi, 30fps, berhenti di luar layar), dengan
+  fallback CSS. Modul efek di-import dinamis hanya saat mode aktif: pengunjung
+  Light menambah ±2 KB gzip JS.
+- Ajakan tidak tampil untuk bot/headless/Lighthouse, agar screenshot audit tidak
+  tertutup kartu.
+
+**Alternatif yang ditolak.** Three.js/objek kaca (±150 KB, generik, berat di HP).
+Smooth-scroll/scroll-jacking (membingungkan). Mengikuti `prefers-color-scheme`
+(menjadikan efek 3D kesan pertama tanpa pilihan sadar). Merombak warna hardcoded
+di setiap komponen (konflik dengan sesi paralel, perubahan besar untuk gaya
+kedua).
+
+**Konsekuensi.** Override bergantung pada nama class komponen. Bila class
+diganti, efeknya diam-diam hilang (tidak error). `scripts/check-xp.mjs` dan
+screenshot `--shots` adalah jaringnya. Komponen baru dengan permukaan putih
+hardcoded perlu satu baris di `experimental.css`. Lebih baik lagi: pakai token
+(`--ink`, `--line`, …) agar otomatis ikut. Chat dipetakan lewat tokennya sendiri
+(`--chat-bg`, `--chat-line`, `--ai-bubble`, `--warm-muted`). File:
+`src/lib/theme.ts`, `src/i18n/xp.ts`, `src/components/xp/`, `src/scripts/theme.ts`,
+`xp-fx.ts`, `xp-horizon.ts`, `src/styles/experimental.css`; sambungan di
+`Base.astro`, `Header.astro`, `Hero.astro`. Validasi: `tests/theme.test.ts`,
+`scripts/check-xp.mjs`.
+
+## D-32 — Rubrik v3: skala freelancer pemula, jasa konten, pertanyaan berbasis dimensi
+
+Tanggal: 23 Desember 2026. Status: diterapkan. Memperbarui D-30.
+
+**Masalah.** Pemilik mencoba chat dan menilai: harga terlalu murah (landing
+statis ±Rp450–950rb, padahal patokannya Bunsky Rp1–1,5 jt dan Cygest Rp3 jt);
+pertanyaan dangkal dan tidak menggali halaman, isi, serta materi (prompt malah
+melarang bertanya jumlah halaman, teks, dan foto); invoice hanya fitur tanpa
+biaya jasa nyata; kolom promo tidak ada di ID; UI terasa kaku dan "buatan AI".
+Halaman konsep ID (katalog Rp93rb/jam: barbershop Rp11,25 jt, toko buku
+Rp10,1 jt) tidak sejalan dengan chat.
+
+**Pilihan (keputusan pemilik lewat pertanyaan terstruktur).**
+- Skala menengah: statis ±Rp1,2 jt, interaktif ±Rp3 jt, barbershop booking
+  ±Rp4–5 jt, toko + pembayaran ±Rp5–6 jt. Katalog ID ikut turun ke Rp50.000/jam
+  (satu tarif ID untuk chat dan katalog); `min_price` ID Rp500rb, `max_price`
+  Rp10 jt (±200 jam, sejajar pasar lain).
+- Rubrik v3: dasar 12 jam; tier 1/4/12/28/36 jam; `booking_slots` naik ke XL;
+  anchor baru `data_charts`, `guided_flow`, `offline_app`; `unit` pada
+  `info_pages` (5 halaman termasuk, +1,5 jam per halaman).
+- Jasa konten sebagai baris invoice terpisah (`rubric.services`): copywriting
+  per halaman, aset visual per 5 gambar, input konten per 20 item, logo
+  sederhana. AI hanya memberi qty dan `status`; kode hanya menagih `missing`.
+- Promo: ID tanpa founding otomatis, kode promo berlaku
+  (`discount_policy.no_founding_markets`).
+- Prompt freelancer diajari **tujuan** (bisa menulis spesifikasi tanpa
+  menebak) dan peta 8 dimensi, menulis `unknowns` sebelum pertanyaan, tanpa
+  contoh pertanyaan yang bisa dijiplak; satu ronde lanjutan (`mode: 'followup'`,
+  maks 3 pertanyaan). Sapaan ID "Kak".
+- UI hangat-santai: kepala chat ala aplikasi pesan, gelembung pop-in, kolom
+  "tulis jawaban sendiri" selalu terlihat di kartu pertanyaan, tombol "Pesan
+  baru" bila pengunjung menggulir ke atas.
+
+**Alasan.** Patokan pemilik adalah proyek nyata yang pernah dikerjakan. Jasa
+konten adalah kerja nyata yang sebelumnya tersembunyi. Simulasi model nyata
+menunjukkan keputusan AI soal materi dan prasyarat tidak stabil, jadi bagian yang
+menentukan uang dikunci di kode (`completePrerequisites`, filter `status`,
+`sanitizeScope` mengikat `requires` anchor).
+
+**Alternatif yang ditolak.** Menaikkan tarif chat ke Rp93rb (membuat landing
+statis ±Rp2 jt, di atas patokan). Kartu materi statis buatan kode (lebih kaku,
+dan tetap butuh AI untuk jumlah halaman/item). Pertanyaan contoh di prompt (model
+menjiplaknya).
+
+**Konsekuensi.** Harga katalog ID turun ±46%; target uji konsep ID diperbarui.
+Scope lama di `localStorage` tetap valid secara schema, tetapi tanda tangannya
+tidak lagi cocok (field `qty`/`services` ikut ditandatangani), sehingga order dari
+sesi lama ditolak dan pengunjung perlu menyusun ulang rincian. Satu konsultasi
+kini ±$0,02 (ronde lanjutan menambah satu panggilan). File: `data/pricing.json`,
+`src/lib/scope.ts`, `src/lib/openai.ts`, `src/lib/schemas.ts`,
+`src/lib/quote-id.ts`, `src/components/chat/*`, `src/i18n/chat.ts`. Validasi:
+`tests/scope.test.ts`, `tests/prompt.test.ts`, `tests/pricing.test.ts`,
+`scripts/e2e-consult.mjs`, `scripts/check-chat.mjs`; simulasi di
+[PRICING_RUBRIC](PRICING_RUBRIC.md).
 
 ## Menambahkan keputusan baru
 

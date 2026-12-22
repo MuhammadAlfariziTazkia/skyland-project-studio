@@ -1,9 +1,9 @@
 ---
-import { advisor } from '../../i18n/advisor';
+import { chatStrings } from '../../i18n/chat';
 import Base from '../../layouts/Base.astro';
 import Header from '../landing/Header.astro';
 import Footer from '../landing/Footer.astro';
-import Consultant from '../consult/Consultant';
+import ChatConsultant from '../chat/ChatConsultant';
 import { SITE } from '../../config/site';
 import { getDict } from '../../i18n';
 import { ROUTES } from '../../i18n/routes';
@@ -14,7 +14,7 @@ interface Props { locale: Locale }
 const { locale } = Astro.props;
 const t = getDict(locale);
 const site = (Astro.site?.toString() ?? '').replace(/\/$/, '');
-const copy = advisor(locale);
+const copy = chatStrings[locale];
 const fixture = import.meta.env.DEV && process.env.SKYLAND_FIXTURES === '1';
 const jsonLd = [
   organizationLd(site, locale),
@@ -32,16 +32,21 @@ const jsonLd = [
         <h1>{copy.heading}</h1>
         <p class="lead">{copy.lead}</p>
       </header>
-      <Consultant client:load locale={locale} whatsapp={SITE.whatsapp} privacyHref={ROUTES.privacy[locale]} turnstileSiteKey={fixture ? '' : SITE.turnstileSiteKey} />
+      <ChatConsultant client:load locale={locale} whatsapp={SITE.whatsapp} privacyHref={ROUTES.privacy[locale]} turnstileSiteKey={fixture ? '' : SITE.turnstileSiteKey} />
     </div>
   </main>
   <Footer locale={locale} />
 </Base>
 
 <style>
-  .consult { background: linear-gradient(180deg, #fff 0%, #f1f6ff 420px, #f5f8fd 100%); }
-  .inner { padding-top: 32px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 28px; max-width: 1120px; }
-  @media (min-width: 768px) { .inner { padding-top: 48px; gap: 28px; } }
-  .intro { display: flex; flex-direction: column; gap: 12px; max-width: 760px; margin: 0 auto; text-align: center; align-items: center; }
-  h1 { font-size: clamp(28px, 4.2vw, 46px); line-height: 1.08; letter-spacing: -0.035em; font-weight: 800; text-wrap: balance; }
+  /* A warm, quiet page so the chat card is the only thing that asks for attention. */
+  .consult { background: radial-gradient(1200px 420px at 50% -120px, #eef3ff 0%, transparent 70%), linear-gradient(180deg, #fbfaf7 0%, #f6f3ee 100%); }
+  .inner { padding-top: 24px; padding-bottom: 64px; display: flex; flex-direction: column; gap: 16px; max-width: 1120px; }
+  @media (min-width: 768px) { .inner { padding-top: 36px; gap: 18px; } }
+  .intro { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 760px; margin: 0 auto; padding: 0 6px; }
+  h1 { font-size: clamp(20px, 2.4vw, 24px); line-height: 1.25; letter-spacing: -0.02em; font-weight: 800; color: var(--ink); }
+  .lead { font-size: 14.5px; line-height: 1.55; color: #6f6a62; max-width: 620px; }
+  /* Once the conversation starts the chat gets the screen. */
+  :global(html[data-chat-started]) .intro .lead { display: none; }
+  :global(html[data-chat-started]) .inner { padding-top: 16px; gap: 12px; }
 </style>

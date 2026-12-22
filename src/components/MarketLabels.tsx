@@ -16,7 +16,7 @@ export default function MarketLabels({ locale }: { locale: Locale }) {
       node.textContent = JSON.parse(node.dataset.marketLabel!)[region];
     }
     for (const node of document.querySelectorAll<HTMLElement>('[data-market-promo]')) {
-      node.hidden = PRICING.discount_policy.no_discount_markets.includes(region);
+      node.hidden = (PRICING.discount_policy.no_founding_markets as string[]).includes(region);
     }
   }, [region]);
   return null;

@@ -43,7 +43,8 @@ builder, dengan harga transparan, kepemilikan penuh, dan risiko awal rendah.
 - Hosting/domain dan biaya pihak ketiga dibayar klien ke provider; setup
   hosting, domain, dan SSL termasuk layanan pembangunan.
 - Source code, konten, domain, dan akun menjadi milik klien setelah pelunasan.
-- Pasar ID tidak menerima diskon. Pasar lain mengikuti kebijakan satu diskon.
+- Pasar ID tidak mendapat founding offer otomatis, tetapi kode promo berlaku.
+  Semua pasar mengikuti kebijakan satu diskon dengan batas maksimum.
 
 Janji tersebut sebagian berupa proses bisnis manual, bukan workflow yang
 diimplementasikan dalam aplikasi. Misalnya persetujuan desain, pembayaran,
@@ -72,22 +73,38 @@ telah dibangun sebagai bagian aplikasi Skyland.
 1. **Mengenal studio.** Home berisi hero, layanan, demo cara kerja, portfolio,
    alasan memilih Skyland, FAQ, founding offer, kontak. Delapan halaman layanan
    per bahasa memberi penjelasan lebih spesifik dan pintu masuk SEO.
-2. **Konsultasi.** Satu ide singkat sudah cukup. Sistem mengajukan 0–3
-   pertanyaan berdasarkan kebutuhan. Pengguna bisa memilih, menjawab dengan
-   kalimat sendiri, meminta saran, atau mengubah jawaban.
-3. **Penawaran.** Pengguna melihat biaya, hasil, batas pekerjaan dan jadwal
-   sebelum memilih desain atau mengisi kontak. Jika tersedia, pengguna bisa
-   membandingkan satu versi lebih hemat dengan cakupan lebih kecil. Editor
-   detail tersedia untuk rencana reguler. Lihat [aturan pilot](DOMAIN_PRICING.md).
-4. **Preview.** Tema dipilih otomatis dan bisa diganti. Pengguna melihat
-   contoh beranda desktop/mobile dan rincian penawaran sebelum memesan.
+2. **Chat konsultasi.** Satu kalimat sudah cukup ("Saya butuh website kafe").
+   AI berperan sebagai freelancer dengan gaya santai-sopan (ID memakai "Kak"):
+   menuliskan gambaran singkat yang ia bayangkan, lalu menanyakan pertanyaan
+   kunci (biasanya 5–8, maksimal 10) satu per satu sampai ia bisa menulis
+   spesifikasi tanpa menebak: halaman dan jumlahnya, apa yang diperbarui
+   pemilik, jenis dan jumlah konten, aksi pengunjung, pengguna, dan materi yang
+   sudah ada. Tiap pertanyaan punya pilihan berbobot (berupa gelembung balasan)
+   dengan penjelasan konsekuensi, satu pilihan "Disarankan", "Belum yakin,
+   pilihkan saja", dan kolom jawaban sendiri yang selalu terlihat. Setelahnya
+   ada satu ronde lanjutan opsional (0–3 pertanyaan) untuk celah yang masih
+   terbuka. Jawaban bisa diubah kapan saja.
+3. **Ada yang mau ditambahkan?** Pengguna menekan "Cukup" atau menulis catatan.
+   Sambil AI kedua (product manager) menyusun rincian fitur, pengguna memilih
+   nuansa tampilan dari tiga rekomendasi. Gaya tidak mengubah harga.
+4. **Invoice dinamis.** Dua grup: "Fitur yang dibuat" (dasar website yang
+   selalu termasuk dan fitur konkret, termasuk jumlah halaman) dan "Jasa konten"
+   (copywriting, aset visual, input konten, logo sederhana; hanya bila klien
+   bilang materinya belum ada). Masing-masing punya harga dan sakelar. Mematikan
+   fitur membuat harganya 0; fitur yang bergantung padanya ikut mati dengan
+   catatan yang menjelaskan. Jasa tidak punya dependensi.
+   Total, estimasi hari kerja, kolom kode promo (semua pasar), yang belum termasuk,
+   dan kebutuhan di luar lingkup beserta alternatifnya. Contoh tampilan beranda
+   bersifat opsional. Lihat [rubrik harga](PRICING_RUBRIC.md).
 5. **Order.** Isi nama, email, WhatsApp dan persetujuan privasi. Server
-   memvalidasi, menghitung ulang, membuat ID penawaran dan mengirim email.
+   memverifikasi scope bertanda tangan, menghitung ulang, membuat ID penawaran
+   dan mengirim email. Bila rincian gagal dibuat, brief tetap bisa dikirim tanpa
+   angka.
 6. **Selesai.** Tampilkan ID dan tautan WhatsApp pemilik bila tersedia.
 
-Tiga indikator konsultasi baru mencakup konsultasi, penawaran dan preview.
-Draft lama dan paket dari halaman konsep tetap didukung. Persetujuan
-privasi selalu direset ketika memuat ulang.
+Persetujuan privasi selalu direset ketika memuat ulang. Fitur yang ditawarkan
+dibatasi pada yang realistis dikerjakan satu developer; kebutuhan seperti
+marketplace multi-penjual, KYC, atau sinkron stok OTA diarahkan ke pembahasan.
 
 ## Bahasa dan pasar
 
@@ -115,6 +132,17 @@ Redirect ini berbeda dari penentuan region harga.
 - Demo pada bagian How It Works merupakan presentasi lokal memakai contoh
   dan engine harga; bukan konsultasi AI live.
 
+## Experimental mode
+
+Di samping tampilan Light (default), pengunjung bisa beralih ke **Experimental**
+lewat switch di header. Tampilannya gelap dan futuristik, dengan hero 3D berupa
+website yang terurai menjadi wireframe → desain → live dan menyatu saat
+di-scroll. Tujuannya memperlihatkan kemampuan studio tanpa mengorbankan
+kejelasan: copy, harga, dan alur konsultasi sama persis di kedua mode. Pengunjung
+baru di halaman home mendapat satu ajakan kecil, sekali per perangkat.
+Preferensi gelap di OS tidak mengaktifkannya. Lihat
+[D-31](DECISIONS.md#d-31--experimental-mode-tampilan-kedua-bukan-dark-mode).
+
 ## Batas produk dan kriteria keberhasilan
 
 Belum ada database lead/order, payment processing, customer portal, dashboard
@@ -127,13 +155,13 @@ konsultasi, perubahan scope tercermin pada harga, order menghitung ulang harga,
 dan email pemilik membawa konteks lengkap. Halaman marketing tetap bisa dibaca
 tanpa hidrasi konsultan. UI konsultan memerlukan JavaScript.
 
-Metrik bisnis yang berguna nantinya: kunjungan → konsultasi dimulai → plan →
-mockup → order → deal, waktu follow-up, biaya AI per lead, dan scope yang perlu
+Metrik bisnis yang berguna nantinya: kunjungan → chat dimulai → pertanyaan
+selesai → invoice → order → deal, waktu follow-up, biaya AI per lead, dan scope yang perlu
 diskusi. Ini **usulan pengukuran**, belum terdapat instrumentasi analytics
 funnel dalam kode utama. Fitur `analytics` di katalog adalah layanan untuk
 website klien, bukan bukti tracking funnel Skyland sudah terpasang.
 
-Sumber: `src/config/site.ts`, copy EN/ID, `LegalPage.astro`, `Consultant.tsx`,
+Sumber: `src/config/site.ts`, copy EN/ID, `LegalPage.astro`, `ChatConsultant.tsx`,
 `data/pricing.json`, `src/pages/api/order.ts`, `src/lib/mail.ts`.
 
 ## Dua pintu masuk ke harga
@@ -142,13 +170,13 @@ Sumber: `src/config/site.ts`, copy EN/ID, `LegalPage.astro`, `Consultant.tsx`,
 
 | Jalur | Untuk siapa | Layar sampai harga | Panggilan AI |
 | --- | --- | ---: | ---: |
-| Konsultasi AI | Tahu kebutuhannya, belum tahu bentuknya | 4 | 2 |
+| Chat konsultasi | Tahu kebutuhannya, belum tahu bentuknya | 1 + pertanyaan | 2 (+1 mockup opsional) |
 | Halaman konsep | Melihat demo dan merasa cocok | 2 | **0** |
 
 Jalur konsep: kartu di landing → halaman konsep (harga + rincian fitur yang bisa
-dicentang) → layar hasil konsultan (mockup, harga, gaya, pesan). Halaman konsep
-mengambil peran step 2, jadi fitur tidak dipilih dua kali, dan step 3 tidak perlu
-karena layar hasil sudah bisa mengganti gaya tanpa memanggil AI.
+dicentang) → chat dengan invoice katalog **read-only** dan mockup tulisan tangan
+→ kontak → order. Fitur diubah di halaman konsep (tautan "Ubah pilihan fitur"),
+bukan di chat, jadi harga tetap dari `quote()` yang sama dengan halaman konsep.
 
-Keduanya berakhir pada layar hasil dan `/api/order` yang sama, dengan harga dari
-`quote()` yang sama. Lihat [DOMAIN_PRICING](DOMAIN_PRICING.md#scope-konsep-pintu-masuk-kedua).
+Keduanya berakhir di chat dan `/api/order` yang sama; chat memakai `kind:
+'scope'`, konsep memakai `kind: 'plan'`. Lihat [DOMAIN_PRICING](DOMAIN_PRICING.md#scope-konsep-pintu-masuk-kedua).

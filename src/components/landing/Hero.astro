@@ -5,6 +5,8 @@ import heroSiteId from '../../assets/hero-site-id.png';
 import heroSiteJa from '../../assets/hero-site-ja.png';
 import { getDict } from '../../i18n';
 import { ROUTES } from '../../i18n/routes';
+import XpSky from '../xp/XpSky.astro';
+import XpStage from '../xp/XpStage.astro';
 
 import { foundingOffer, foundingSpotsLeft } from '../../lib/pricing';
 import type { Locale } from '../../lib/schemas';
@@ -21,6 +23,7 @@ const priceA = t.how.steps[2][0];
 const priceB = t.how.checks[1];
 ---
 <section id="top" class="hero">
+  <XpSky live />
   <div class="container grid">
     <div class="copy">
       {spotsLeft > 0 && (
@@ -38,6 +41,7 @@ const priceB = t.how.checks[1];
     </div>
 
     <div class="visual" data-anim-visual>
+      <XpStage locale={locale} label={t.hero.laptopAlt} />
       <div class="glow" aria-hidden="true"></div>
       <div class="float f0">
         <div class="laptop">

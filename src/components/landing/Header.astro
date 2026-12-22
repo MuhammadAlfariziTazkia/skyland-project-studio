@@ -1,6 +1,7 @@
 ---
 import Logo from '../Logo.astro';
 import FlagIcon from '../FlagIcon.astro';
+import ThemeToggle from '../xp/ThemeToggle.astro';
 import { dicts, getDict } from '../../i18n';
 import { ROUTES, pairFor } from '../../i18n/routes';
 import { LOCALES, type Locale } from '../../lib/schemas';
@@ -33,9 +34,11 @@ const links = [
     <Logo href={home} />
     <div class="links" id="nav-links" data-nav-links>
       {links.map(([id, label]) => <a href={anchor(id)} data-nav-link>{label}</a>)}
+      <ThemeToggle locale={locale} variant="row" />
       <a class="btn btn-primary btn-sm mobile-cta" href={ROUTES.consult[locale]}>{t.nav.cta} →</a>
     </div>
     <div class="right">
+      <ThemeToggle locale={locale} invite={isHome} />
       <div class="lang-switch" data-lang-menu>
         <button type="button" class="lang-btn" aria-expanded="false" aria-haspopup="true" aria-controls="lang-list" data-lang-toggle>
           <span class="flag"><FlagIcon locale={locale} /></span>

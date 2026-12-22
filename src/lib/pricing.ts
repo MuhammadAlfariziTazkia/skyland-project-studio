@@ -1,4 +1,3 @@
-import { starterQuote, starterPrice, starterDays, HOURS_PER_DAY } from './starter';
 // Deterministic price engine for data/pricing.json (calculation.steps). Pure and isomorphic: the consultant
 // UI imports it for a live preview, and the API recomputes with it on every order (the server is authoritative).
 // The AI never sees or produces prices; it only picks ids that this engine prices.
@@ -38,7 +37,6 @@ export function withEnv(data: PricingData, e: Record<string, string | undefined>
   const f = data.founding_offer;
   return {
     ...data,
-    pilot: { ...data.pilot, enabled: data.pilot.enabled && e.PUBLIC_ID_PILOT !== '0' },
     founding_offer: {
       ...f,
       percent: num(e.PUBLIC_FOUNDING_PERCENT, f.percent),
@@ -52,7 +50,6 @@ export function withEnv(data: PricingData, e: Record<string, string | undefined>
 // Each key is read as a literal so Vite inlines it into the browser bundle too, which keeps the
 // consultant's live price identical to the price the server recomputes on order.
 const pricing: PricingData = withEnv(raw, {
-  PUBLIC_ID_PILOT: import.meta.env.PUBLIC_ID_PILOT,
   PUBLIC_FOUNDING_PERCENT: import.meta.env.PUBLIC_FOUNDING_PERCENT,
   PUBLIC_FOUNDING_SPOTS: import.meta.env.PUBLIC_FOUNDING_SPOTS,
   PUBLIC_FOUNDING_TAKEN: import.meta.env.PUBLIC_FOUNDING_TAKEN,
@@ -64,7 +61,7 @@ export const PRICING = pricing;
 export const foundingOffer = pricing.founding_offer;
 
 /** Productive hours per workday, used to turn extra est_hours into extra days on the timeline. */
-export { HOURS_PER_DAY };
+export const HOURS_PER_DAY = 6;
 
 /** Website type used for URLs and copy → service id in pricing.json. */
 export const SERVICE_PRICING_ID: Record<ServiceKey, string> = {
@@ -100,8 +97,18 @@ const JP_ZONES = /^(Asia\/Tokyo|Japan)$/;
  * network, so an island settles the market in its first effect and the price never moves again.
  * Falls back to the locale default outside the browser.
  */
+/**
+ * Local testing only: `PUBLIC_TEST_MARKET=ID` (or JP, GLOBAL) in .env.local makes `npm run dev` price every page
+ * as that market, wherever the laptop is. A production build drops it (`DEV` is false there), so it can never
+ * change what real visitors pay.
+ */
+const TEST_MARKET: Region | null = import.meta.env.DEV
+  ? ((['ID', 'JP', 'GLOBAL'] as const).find((r) => r === String(import.meta.env.PUBLIC_TEST_MARKET ?? '').trim().toUpperCase()) ?? null)
+  : null;
+
 export function marketFromClient(locale: Locale): Region {
   if (typeof window === 'undefined') return regionFor(locale);
+  if (TEST_MARKET) return TEST_MARKET;
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
     if (JP_ZONES.test(tz)) return 'JP';
@@ -188,6 +195,10 @@ export function foundingSpotsLeft(data: PricingData = pricing): number {
   return f.active && f.percent > 0 ? Math.max(0, f.spots_total - f.spots_taken) : 0;
 }
 
+/** The automatic founding offer runs in this market (not in discount_policy.no_founding_markets, spots left). */
+export const foundingIn = (region: Region, data: PricingData = pricing) =>
+  !(data.discount_policy.no_founding_markets as string[]).includes(region) && foundingSpotsLeft(data) > 0;
+
 export interface QuoteLine {
   kind: 'base' | 'pages' | 'feature' | 'adjust';
   label: string;
@@ -272,7 +283,6 @@ export function blockingDomains(plan: Plan, locale: Locale, data: PricingData = 
 export function quote(plan: Plan, choices: Choices, locale: Locale, data: PricingData = pricing, promo: Promo | null = null): Quote {
   // A template plan has its own price list. Delegating here, rather than at each caller, is what keeps the
   // concept panel, the consultant, the order API and the email on one number.
-  if (plan.starter) return starterQuote(plan, choices, locale, data);
   if (plan.template) return templateQuote(plan, choices, locale, data, promo);
   const svc = getService(plan.serviceId, data);
   const region = choices.region;
@@ -416,24 +426,35 @@ export function quote(plan: Plan, choices: Choices, locale: Locale, data: Pricin
 /*
  * One discount, never a stack. Founding 20% + promo 20% used to reach 40% off, which on an Indonesian
  * booking project worked out at roughly a third of the Kanagawa minimum wage per hour. Markets listed in
- * discount_policy.no_discount_markets get none at all, because their list price is already subsidised.
+ * discount_policy.no_founding_markets get no automatic founding offer, because their list price is already a
+ * portfolio price; a promo code the owner hands out still applies there (owner decision, 22 Dec 2026).
  * Shared by the catalog and the template price lists, so both follow exactly the same discount rules.
  */
-function discountRule(region: Region, locale: Locale, data: PricingData, promo: Promo | null): (p: number) => { discounts: Discount[]; savings: number } {
+export function discountRule(
+  region: Region,
+  locale: Locale,
+  data: PricingData,
+  promo: Promo | null,
+  opts: { floor?: number; step?: number } = {},
+): (p: number) => { discounts: Discount[]; savings: number } {
   const reg = data.regions[region];
-  const subsidised = (data.discount_policy.no_discount_markets as string[]).includes(region);
+  // The chat engine passes its own floor (the foundation price) and step (catalog_round, the rounding of its
+  // lines): a small rubric quote is legitimately below the catalog minimum, which would otherwise swallow the
+  // whole discount, and a coarse step would turn 10% of $865 into $75.
+  const minimum = opts.floor ?? reg.min_price;
+  const step = opts.step ?? reg.round_to;
   const offers: { kind: Discount['kind']; label: string; percent: number }[] = [];
-  if (!subsidised && foundingSpotsLeft(data) > 0) offers.push({ kind: 'founding', label: DISCOUNT.founding[locale], percent: data.founding_offer.percent });
-  if (!subsidised && promo && promo.percent > 0) offers.push({ kind: 'promo', label: `${DISCOUNT.promo[locale]} ${promo.code}`, percent: promo.percent });
+  if (foundingIn(region, data)) offers.push({ kind: 'founding', label: DISCOUNT.founding[locale], percent: data.founding_offer.percent });
+  if (promo && promo.percent > 0) offers.push({ kind: 'promo', label: `${DISCOUNT.promo[locale]} ${promo.code}`, percent: promo.percent });
 
   const best = offers.sort((a, b) => b.percent - a.percent)[0];
   const capped = best ? [{ ...best, percent: Math.max(0, Math.min(best.percent, data.max_discount_percent)) }] : [];
 
   return (p: number) => {
-    const room = Math.max(0, p - reg.min_price);
+    const room = Math.max(0, p - minimum);
     let savings = 0;
     const discounts = capped.map((d) => {
-      const amount = Math.max(0, Math.min(roundTo((p * d.percent) / 100, reg.round_to), room - savings));
+      const amount = Math.max(0, Math.min(roundTo((p * d.percent) / 100, step), room - savings));
       savings += amount;
       return { ...d, amount };
     });
@@ -618,17 +639,6 @@ export function quotePriceText(q: Quote): string {
   if (q.status === 'discuss') return '';
   if (q.status === 'range') return `${formatPrice(q.total, q.region)} – ${formatPrice(q.totalHigh, q.region)}`;
   return formatPrice(q.total, q.region);
-}
-
-export function entryOffer(key: ServiceKey, region: Region) {
-  const id = key === 'booking' ? 'manual' : key === 'company_profile' || key === 'landing' ? 'profile' : null;
-  if (!id) return null;
-  const price = starterPrice(id,region,pricing);
-  return price === null ? null : {id,price,days:starterDays(id,pricing)};
-}
-
-export function startingPrice(key: ServiceKey, region: Region): number {
-  return entryOffer(key,region)?.price ?? getService(SERVICE_PRICING_ID[key]).base[region];
 }
 
 export function packageWorkdays(key: ServiceKey): [number, number] {

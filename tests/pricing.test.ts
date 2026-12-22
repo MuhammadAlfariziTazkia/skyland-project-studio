@@ -192,9 +192,10 @@ describe('concept scopes are the single source of truth', () => {
     // separately below.
     const priced = ['tegak', 'lembar', 'kurohane'] as const;
     const targets: Record<(typeof priced)[number], Record<(typeof markets)[number], number>> = {
-      tegak: { ID: 6_500_000, JP: 220_000, GLOBAL: 1_900 },
-      lembar: { ID: 13_000_000, JP: 440_000, GLOBAL: 3_800 },
-      kurohane: { ID: 12_000_000, JP: 420_000, GLOBAL: 3_600 },
+      // ID follows the Rp50.000/hour rate shared with the chat rubric (owner decision, 23 Dec 2026).
+      tegak: { ID: 3_600_000, JP: 220_000, GLOBAL: 1_900 },
+      lembar: { ID: 7_000_000, JP: 440_000, GLOBAL: 3_800 },
+      kurohane: { ID: 6_900_000, JP: 420_000, GLOBAL: 3_600 },
     };
     const priceOfScope = (key: (typeof priced)[number], region: (typeof markets)[number], ids: string[]) => {
       const spec = SAMPLE_SPECS[key];
@@ -468,12 +469,14 @@ describe('discount policy', () => {
     expect(q.discounts[0].percent).toBe(pricing.max_discount_percent);
   });
 
-  it('gives no discount at all in a subsidised market', () => {
-    // ID list prices already sit below the owner's cost floor, so discounting them again is not a promotion.
+  it('gives a portfolio-priced market promo codes but no founding offer', () => {
+    // ID list prices already sit below the owner's cost floor, so there is no automatic founding discount;
+    // a code the owner hands out on purpose still applies (owner decision, 23 Dec 2026).
+    expect(quote(plan(), choices({ region: 'ID' }), 'id', pricing as PricingData).discounts).toHaveLength(0);
     const promo: Promo = { code: 'TEST', percent: 10 };
     const q = quote(plan(), choices({ region: 'ID' }), 'id', pricing as PricingData, promo);
-    expect(q.discounts).toHaveLength(0);
-    expect(q.total).toBe(q.price);
+    expect(q.discounts.map((x) => x.kind)).toEqual(['promo']);
+    expect(q.total).toBe(q.price - q.savings);
   });
 
   it('never discounts below the market minimum', () => {
@@ -770,10 +773,9 @@ describe('one discount, not a stack', () => {
     expect(q.totalHigh).toBeLessThan(q.priceHigh);
   });
 
-  it('gives a subsidised market no discount at all', () => {
+  it('caps a promo code in a portfolio-priced market like anywhere else', () => {
     const q = quote(plan({ serviceId: 'online_store', pageCount: 6 }), choices({ region: 'ID' }), 'id', pricing as PricingData, promo(90));
-    expect(q.discounts).toHaveLength(0);
-    expect(q.total).toBe(q.price);
+    expect(q.discounts.map((x) => [x.kind, x.percent])).toEqual([['promo', pricing.max_discount_percent]]);
   });
 });
 

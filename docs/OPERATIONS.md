@@ -16,7 +16,7 @@ build/redeploy; dev perlu restart bila env berubah.
 | Setting | Jenis/waktu | Perilaku/default |
 | --- | --- | --- |
 | OPENAI_API_KEY | Server runtime | Wajib untuk AI production; dev kosong → fixture |
-| OPENAI_MODEL | Server runtime | Default gpt-5.4-mini; dukungan parameter harus sesuai model |
+| OPENAI_MODEL | Server runtime | Default gpt-5.4-mini; dukungan parameter harus sesuai model. `gpt-5-mini` sudah ditolak OpenAI (404) |
 | OPENAI_REASONING_EFFORT | Server runtime | Default low untuk plan; revisi/mockup gpt-5 dipaksa minimal |
 | GMAIL_USER | Server runtime | Pengirim SMTP; diperlukan bila transport nyata dipakai |
 | GMAIL_APP_PASSWORD | Server runtime | Password aplikasi Gmail, whitespace dibuang; dev kosong → skip email |
@@ -30,6 +30,7 @@ build/redeploy; dev perlu restart bila env berubah.
 | PUBLIC_SITE_URL | Public build | Domain final tanpa trailing slash untuk SEO/URL |
 | PUBLIC_WHATSAPP_NUMBER | Public build | Nomor kontak publik; non-digit dibuang oleh SITE |
 | PUBLIC_CONTACT_EMAIL | Public build | Footer/schema/legal contact; default kosong |
+| PUBLIC_TEST_MARKET | Hanya `npm run dev` | `ID`/`JP`/`GLOBAL` memaksa semua harga ke pasar itu di laptop ini (mis. harga Indonesia saat di Jepang). Kosong = deteksi perangkat. Dibuang dari build produksi, jadi tidak mengubah harga pengunjung |
 | PUBLIC_GSC_VERIFICATION | Public build | Optional token meta Search Console |
 | PUBLIC_TURNSTILE_SITE_KEY | Public build | Optional widget browser |
 | TURNSTILE_SECRET_KEY | Server runtime | Optional verifikasi server hanya plan create |

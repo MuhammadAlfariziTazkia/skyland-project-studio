@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import '../styles/experimental.css';
 import Seo from '../components/Seo.astro';
 import { pairFor } from '../i18n/routes';
 import type { Locale } from '../lib/schemas';
@@ -38,6 +39,16 @@ const altHrefs =
     <link rel="sitemap" href="/sitemap-index.xml" />
     <Seo {...props} />
     <script is:inline>document.documentElement.classList.add('js');</script>
+    <script is:inline>
+  // Experimental mode, applied before first paint so a returning visitor never sees a flash of Light.
+  // Key and value mirror THEME_KEY / THEME_COLOR in src/lib/theme.ts (an inline script cannot import them).
+  try {
+    if (localStorage.getItem('skyland-theme') === 'xp') {
+      document.documentElement.setAttribute('data-theme', 'xp');
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#05070d');
+    }
+  } catch (err) {}
+</script>
     <script is:inline define:vars={{ altHrefs }}>
   // Pages are prerendered and CDN-cached, so the language choice is made here instead of on the server.
   (function () {
