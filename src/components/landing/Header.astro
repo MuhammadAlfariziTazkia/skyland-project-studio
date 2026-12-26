@@ -150,6 +150,11 @@ const links = [
   .open .bars i:nth-child(2) { opacity: 0; }
   .open .bars i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
 
+  @media (min-width: 960px) and (max-width: 1119px) {
+    .links { gap: 16px; }
+    .desktop-cta { white-space: nowrap; }
+  }
+
   @media (max-width: 959px) {
     .burger { display: inline-flex; }
     .desktop-cta { display: none; }

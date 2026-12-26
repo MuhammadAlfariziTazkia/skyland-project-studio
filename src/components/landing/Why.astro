@@ -18,7 +18,7 @@ const socials = socialLinks();
     </div>
     <div class="grid">
       <div class="card founder" data-reveal>
-        <Image src={founder} alt={t.why.photoAlt} widths={[320, 480, 640]} sizes="(min-width: 640px) 260px, 88vw" class="photo" loading="lazy" />
+        <Image src={founder} alt={t.why.photoAlt} widths={[128, 256, 480]} sizes="auto, (min-width: 560px) 180px, 96px" class="photo" loading="lazy" />
         <div class="stack bio">
           <div class="stack"><b class="hi">{t.why.hi}</b><span class="role">{SITE.founder.name} · {SITE.founder.role[locale]}</span></div>
           <p>{t.why.bio}</p>
@@ -47,7 +47,8 @@ const socials = socialLinks();
   @media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1fr; } }
   .founder { border-radius: 24px; padding: 20px; display: grid; gap: 24px; align-items: center; }
   @media (min-width: 560px) { .founder { grid-template-columns: minmax(180px, 240px) 1fr; padding: 24px; } }
-  .photo { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 18px; }
+  .photo { width: min(100%, 180px); height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 18px; }
+  @media (max-width:559px) { .photo { width: 96px; aspect-ratio: 1; } }
   .bio { gap: 14px; }
   .hi { font-size: 20px; letter-spacing: -0.01em; }
   .role { font-size: 13.5px; color: var(--blue); font-weight: 600; margin-top: 4px; }

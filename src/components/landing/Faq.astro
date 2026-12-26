@@ -22,7 +22,7 @@ const wa = whatsappLink(ASK[locale]);
     </div>
     <div class="list" data-reveal>
       {t.faq.items.map(([q, a], i) => (
-        <details open={i === 0}>
+        <details name="skyland-faq" open={i === 0}>
           <summary><span>{q}</span><i aria-hidden="true"></i></summary>
           <p>{a}</p>
         </details>

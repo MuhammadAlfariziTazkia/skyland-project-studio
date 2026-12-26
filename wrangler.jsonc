@@ -10,7 +10,13 @@
     "directory": "./dist",
     "binding": "ASSETS"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // AI quota counters (src/lib/quota-do.ts): per consultation, device, hashed IP and day's spend.
+  // SQLite-backed, which the Workers Free plan allows. Deployed by `npm run deploy` with the migration below.
+  "durable_objects": {
+    "bindings": [{ "name": "QUOTA", "class_name": "QuotaCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuotaCounter"] }]
   // Secrets (OPENAI_API_KEY, GMAIL_*, QUOTE_SECRET, PROMO_CODES, ...) are set with `wrangler secret`,
   // never here. PUBLIC_* values are inlined at build time from .env / the build environment.
 }

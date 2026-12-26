@@ -61,7 +61,11 @@ ini; instruksi terbaru pemilik menentukan perilaku yang diinginkan.
   `localStorage['skyland-chat-v1']`; `load()` memvalidasi ulang setiap bagian.
   Pertimbangkan migrasi sebelum mengganti ID atau kontrak state.
 - Secret hanya di server: `env.ts`, `openai.ts`, `mail.ts`, `promo.ts`,
-  `quote-id.ts`. Jangan impor modul tersebut ke island/browser.
+  `quote-id.ts`, `quota.ts`. Jangan impor modul tersebut ke island/browser.
+  `quota-do.ts` hanya diimpor `src/worker.ts` (`cloudflare:workers`).
+- Setiap langkah AI dikenai kuota server (`src/lib/quota.ts`, kebijakan di
+  `limits.ts`): token `session` dari interview, batas per langkah/perangkat/IP,
+  budget harian. Endpoint AI baru harus memakai jalur yang sama.
 - Harga disebut **satu kali** per halaman, dari pasar perangkat lewat
   `useMarket()`. `regionFor(locale)` hanya untuk JSON-LD dan fallback non-browser.
 - Rincian harga harus berjumlah sama dengan totalnya; jangan menyembunyikan baris
@@ -78,6 +82,7 @@ ini; instruksi terbaru pemilik menentukan perilaku yang diinginkan.
 | State/alur konsultasi | `src/components/chat/ChatConsultant.tsx`, `src/i18n/chat.ts` |
 | Harga fitur chat (rubrik) | `data/pricing.json → rubric`, `src/lib/scope.ts`, `tests/scope.test.ts` |
 | Prompt/respons AI | `src/lib/openai.ts`, `src/lib/schemas.ts`, `src/pages/api/chat.ts` |
+| Kuota/abuse AI | `src/lib/limits.ts`, `src/lib/quota.ts`, `src/lib/quota-do.ts`, `src/lib/ai-cost.ts`, `src/components/chat/quota.ts`, `DirectContact.tsx`, `tests/quota.test.ts` |
 | Email/order | `src/pages/api/order.ts`, `src/lib/mail.ts`, `src/lib/quote-id.ts` |
 | Landing/konten | `src/components/landing/`, `src/i18n/en.ts`, `src/i18n/id.ts`, `src/i18n/ja.ts` |
 | Pasar harga di UI | `src/components/useMarket.ts` — satu-satunya jalur island; jangan panggil `marketFromClient()` langsung. `PUBLIC_TEST_MARKET` memaksa pasar hanya di dev |

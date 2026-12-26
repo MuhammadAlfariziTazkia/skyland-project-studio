@@ -32,8 +32,14 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('request', (r) => assert.ok(!r.url().endsWith('/api/order'), 'this script must not send orders'));
     await page.addInitScript((l) => window.top === window && localStorage.setItem('skyland-lang', l), lang);
+    if (process.argv.includes('--xp')) {
+      await page.addInitScript(() => {
+        if (window.top === window) localStorage.setItem('skyland-theme', 'xp');
+      });
+    }
     page.setDefaultTimeout(9000);
     const check = async (name) => {
+      if (process.argv.includes('--xp')) assert.equal(await page.getAttribute('html', 'data-theme'), 'xp');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' overflow');
       await page.screenshot({ path: `.shots/check-chat-${view}-${name}.png` });
       assert.deepEqual(errors, []);
@@ -51,7 +57,7 @@ try {
     if (view === 360) assert.equal(displayed.replace(/\D/g, ''), '2000000');
     await check('service');
 
-    // Brief → every question answered with "choose for me" → that's all → a style → the invoice.
+    // Brief → every question answered with "choose for me" → a style → the PRD approved → the invoice.
     const run = async (brief) => {
       await page.goto(base + consult, { waitUntil: 'networkidle' });
       await page.evaluate(() => localStorage.removeItem('skyland-chat-v1'));
@@ -64,11 +70,12 @@ try {
         await page.locator('.q .q-alt .chip-btn').first().click();
         await page.waitForTimeout(150);
       }
-      // The follow-up round may still be on its way: wait for "anything to add?" rather than racing it.
-      await page.waitForSelector('.chips .chip-btn.sel');
+      // The follow-up round may still be on its way: wait for the style cards rather than racing it. The PRD is
+      // written while a style is picked.
+      await page.waitForSelector('.tcard');
       assert.equal(await page.locator('.q').count(), 0, 'questions never ended');
-      await page.click('.chips .chip-btn.sel');
       await page.locator('.tcard').first().click();
+      await page.click('[data-prd-approve]');
       await page.waitForSelector('.inv');
     };
     await run({ en: 'Travel website', id: 'Website travel' }[lang]);

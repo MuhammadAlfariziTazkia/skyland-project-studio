@@ -625,3 +625,107 @@ Gunakan ID berikutnya dengan: tanggal, status (usulan/diterapkan/diganti),
 masalah pemicu, pilihan, alasan, alternatif penting, konsekuensi, serta file
 dan validasi terkait. Jangan menulis usulan sebagai keputusan yang sudah
 diimplementasikan. Bila keputusan lama diganti, hubungkan ke keputusan pengganti.
+
+## D-33 — Portal Skyland
+
+**23 Desember 2026.** Menggantikan bagian visual dan rendering D-31. Pemilik
+memilih lengkungan logo Skyland sebagai portal, dengan gerak sinematik di hero
+dan portofolio. Light tetap default. Isi, bahasa, harga dan alur konsultasi
+berasal dari komponen yang sama di kedua mode.
+
+Pada desain sebelumnya, penyatuan layer dimulai saat objek sudah melewati
+header. Pada pengamatan Chrome desktop, saat progres 89% hanya sekitar 5%
+tinggi layar contoh masih tampak. Kini panggung sticky menahan posisi saat
+pengunjung menggulir kira-kira 60svh di desktop atau 30svh di HP. Penyatuan
+selesai pada 78% jarak tersebut. Scroll tetap native. Teks dan tautan berada
+di DOM. Timer layanan dan demo konsultasi berhenti selama Experimental aktif.
+
+Three.js masuk sebagai dependensi dinamis khusus panggung beranda. Biaya
+unduh tambahan sekitar 130 KB gzip pada build lokal memberi kamera perspektif,
+geometri lengkung, pantulan dan tekstur dari aset asli. CSS dan SVG tetap
+menampilkan portal tanpa WebGL. Reduced motion memakai komposisi diam tanpa
+jarak scroll tambahan. Portofolio memakai CSS 3D agar tidak memerlukan canvas
+kedua. Modul efek menghentikan rendering di luar viewport dan membuang sumber
+daya GPU ketika kembali ke Light.
+
+## D-34 — Observatorium Skyland
+
+23 Desember 2026. Menggantikan visual D-33. Pemilik menginginkan identitas
+yang mudah dikenali, latar gelap yang nyaman, serta navigasi konvensional.
+Busur dan matahari pada logo menjadi bingkai dan pantulan instrumen optik.
+Panggung dengan tiga elemen lensa dan sembilan bilah mengikuti scroll
+pengunjung. Setelah pembukaan 1,4 detik, adegan hanya bergerak saat ada
+interaksi. Teks dan tombol tetap berupa HTML. Area baca memakai permukaan
+grafit, judul Instrument Sans, aksen Newsreader dan isi Plus Jakarta Sans.
+
+Model dibuat dengan Blender, tersedia dalam dua tingkat detail. Browser
+mengambil satu model saat panggung terlihat dan perangkat mendukungnya.
+Field memakai 23.687 segitiga dan 473.608 byte untuk layar hingga 820 px
+atau pointer kasar. Studio memakai 55.079 segitiga dan 1.050.736 byte.
+Satu konteks WebGL2 dipakai bergantian dengan efek pembuka portofolio.
+Gambar WebP dari sudut kamera awal melayani perangkat yang melewati animasi.
+Light tetap default dan halaman chat tidak mengunduh model.
+
+## D-35 — Meja kerja developer
+
+23 Desember 2026. Menggantikan pilihan visual D-34 serta keputusan timer
+D-33. Atas arahan pemilik, hero memperlihatkan pekerjaan developer melalui
+PC, monitor dan keyboard mekanis. Saat scroll, editor di monitor beralih
+ke halaman hasil desain. Bentuk berulang dibuat dengan instancing. Model
+tidak memerlukan unduhan GLB. Gambar statis berasal dari adegan yang sama.
+
+Layanan berputar setiap 3,8 detik dan demo konsultasi setiap 4,8 detik.
+Pengunjung bisa memilih, menjeda, lalu memutar kembali. Animasi mengetik
+menggunakan contoh terjemahan yang sudah ada dan berjalan lokal. Profil
+pendiri ditempatkan di samping nama agar janji studio tetap menonjol. Di
+kedua mode, membuka satu FAQ menutup pertanyaan lainnya secara native.
+
+## D-36 — PRD ringkas sebelum rincian biaya
+
+23 Desember 2026. Atas permintaan pemilik, chat menambah satu panggilan AI
+product manager setelah pertanyaan kunci. AI ini menulis PRD ±1 halaman: apa
+websitenya, halaman dan isinya, kemampuan pengunjung dan pemilik, materi, yang
+tidak termasuk, dan asumsi. Langkah ini menggantikan "Ada yang mau
+ditambahkan?". Revisi dibatasi satu kali agar alur tetap pendek. PRD yang
+disetujui menjadi otoritas bagi mode scope. Harga tetap dari rubrik dan
+`scope.ts`, dan PRD tidak ikut ditandatangani.
+
+Model `gpt-5.4` dengan effort medium (`OPENAI_PM_MODEL`, `OPENAI_PM_EFFORT`)
+dipilih karena tulisan dan penalarannya lebih baik daripada model murah. Scope
+tetap memakai `OPENAI_MODEL` karena rubriknya sudah dikalibrasi. Untuk mencegah
+halusinasi, setiap poin wajib mengutip sumber bernomor. Poin tanpa sumber
+diturunkan menjadi "asumsi" oleh kode (`normalizePrd`), bukan hanya oleh
+prompt. Latensi 30–70 detik ditutup dengan memindahkan pemilihan gaya ke masa
+tunggu. Bila PRD gagal dibuat, pengguna masih bisa langsung ke rincian biaya.
+
+## D-37 — Kuota AI di Durable Object, bukan database aplikasi
+
+25 Desember 2026, diterapkan. **Masalah:** setiap konsultasi memanggil OpenAI 4–6 kali
+(PRD memakai gpt-5.4). Batas revisi dan mulai ulang hanya ada di UI, dan rate limit
+berupa `Map` per isolate (G-03, G-11), sehingga script atau pengunjung yang menghapus
+localStorage bisa membengkakkan tagihan tanpa batas.
+
+**Keputusan pemilik:** 2 putaran pertanyaan → PRD → revisi 1× → PRD v2; perubahan
+berikutnya lewat chat langsung (WhatsApp utama untuk ID/EN, email utama untuk JA).
+Mulai ulang 1× (2 konsultasi per perangkat per 3 hari). Budget AI harian $3. Test mode
+tanpa batas hanya di `npm run dev`.
+
+**Pilihan:** counter atomik di satu Durable Object class (`QuotaCounter`, SQLite) per
+key: konsultasi, perangkat, hash IP, burst, dan spend harian. Token konsultasi HMAC
+(`session`) diterbitkan interview dan wajib untuk langkah AI berikutnya. Budget
+dihitung dari `usage` OpenAI. Ini **bukan** database aplikasi: tidak ada data klien,
+setiap object menghapus dirinya lewat alarm, dan `astro dev`/vitest memakai store
+memory dengan kontrak sama. Lisensi paket Free dicek untuk pemakaian komersial
+(lihat OPERATIONS).
+
+**Alternatif ditolak:** hanya token stateless + Turnstile (token bisa dipakai ulang
+tanpa batas); KV (konsistensi eventual dan 1.000 tulis/hari di Free); Cloudflare Rate
+Limiting binding (window hanya 10/60 detik, tidak bisa kuota harian/3 hari).
+
+**Konsekuensi:** entry Worker kustom `src/worker.ts`; migrasi DO ikut `npm run deploy`.
+Jawaban terkunci setelah PRD tampil, karena mengubahnya berarti menulis ulang PRD.
+Percakapan dari sebelum deploy tidak punya token: langkah AI berikutnya mendapat
+`session_expired` dan ditawari kontak langsung. Pengunjung di balik CGNAT berbagi
+batas IP 6/hari, jadi batas IP sengaja longgar dan batas utama ada pada perangkat.
+File: `src/lib/limits.ts`, `quota.ts`, `quota-do.ts`, `ai-cost.ts`,
+`src/components/chat/quota.ts`, `DirectContact.tsx`; test `tests/quota.test.ts`.

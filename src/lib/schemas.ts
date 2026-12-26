@@ -209,6 +209,57 @@ export const FollowupSchema = z.object({
 });
 export type Followup = z.output<typeof FollowupSchema>;
 
+/**
+ * The compact PRD the product manager writes after the questions: what the site is, its pages, what visitors
+ * and the owner can do, who prepares the material, and what is left out. Every point carries `refs` to the
+ * sources it rests on (0 = brief, 1..n = answers, n+1 = the revision note) and a `basis`; `normalizePrd()`
+ * (src/lib/prd.ts) turns a "client" point without a valid source into an "assumed" one.
+ */
+export const PRD_BASIS = ['client', 'standard', 'assumed'] as const;
+export type PrdBasis = (typeof PRD_BASIS)[number];
+export const PRD_MAX_SOURCE = 40;
+const basis = z.enum(PRD_BASIS).catch('assumed');
+const refs = z
+  .array(z.unknown())
+  .catch([])
+  .transform((a) => [...new Set(a.filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= PRD_MAX_SOURCE))].slice(0, 6));
+/** A list whose malformed entries are dropped one by one instead of failing the whole document. */
+const kept = <T extends z.ZodTypeAny>(item: T, max: number) =>
+  z
+    .array(z.unknown())
+    .catch([])
+    .default([])
+    .transform((a) => a.flatMap((x) => { const r = item.safeParse(x); return r.success ? [r.data as z.output<T>] : []; }).slice(0, max));
+const line = (max: number) => z.string().trim().min(1).transform((s) => s.slice(0, max));
+export const PrdPointSchema = z.object({ text: line(160), basis, refs });
+export const PrdPageSchema = z.object({
+  name: line(40),
+  purpose: text(160).catch(''),
+  contains: z.array(z.unknown()).catch([]).transform((a) => a.filter((s): s is string => typeof s === 'string' && !!s.trim()).map((s) => s.trim().slice(0, 80)).slice(0, 5)),
+  basis,
+  refs,
+});
+export const PrdContentSchema = PrdPointSchema.extend({ by: z.enum(['client', 'us']).catch('client') });
+export const PrdSchema = z.object({
+  // Reasoning written first and kept for the owner's email: what each source actually says.
+  facts: kept(z.object({ source: z.number().int().min(0).max(PRD_MAX_SOURCE), says: line(200) }), 24),
+  title: text(80),
+  oneLiner: text(240),
+  audience: text(200).catch(''),
+  mainAction: text(160).catch(''),
+  pages: kept(PrdPageSchema, 8),
+  visitorCan: kept(PrdPointSchema, 6),
+  ownerCan: kept(PrdPointSchema, 6),
+  content: kept(PrdContentSchema, 6),
+  notIncluded: kept(z.object({ need: line(160), alternative: text(240).catch('') }), 4),
+  assumptions: kept(line(200), 4),
+  // Filled only by a revision: what changed from the previous version.
+  changes: kept(line(160), 4),
+});
+export type Prd = z.output<typeof PrdSchema>;
+export type PrdPoint = z.output<typeof PrdPointSchema>;
+export type PrdPage = z.output<typeof PrdPageSchema>;
+
 const count = (max: number) => z.number().int().min(0).max(max).catch(0);
 export const DriversSchema = z.object({
   screens: count(20),
@@ -257,7 +308,11 @@ export const ScopeSchema = z.object({
 /** What the visitor answered, in their own words or as the label of the option they picked. */
 export const AnswerSchema = z.object({ question: text(240), answer: text(400) });
 const Answers = z.array(AnswerSchema).max(MAX_QUESTIONS + FOLLOWUP_MAX + 2);
+/** The one revision note a visitor may write about the PRD. */
+export const PRD_FEEDBACK_MAX = 600;
 
+/** The consultation token the interview hands out (src/lib/quota.ts); every later AI step sends it back. */
+const Session = z.string().max(200).optional();
 export const ChatRequestSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('interview'),
@@ -274,6 +329,19 @@ export const ChatRequestSchema = z.discriminatedUnion('mode', [
     unknowns: list(UnknownSchema, 12).catch([]).default([]),
     answers: Answers.default([]),
     website: z.string().max(0).optional(),
+    session: Session,
+  }),
+  z.object({
+    mode: z.literal('prd'),
+    locale: z.enum(LOCALES),
+    brief: z.string().trim().min(1).max(1500),
+    understanding: text(400).optional().default(''),
+    answers: Answers.default([]),
+    // A revision sends the version the visitor read and what they want changed.
+    previous: PrdSchema.nullable().optional(),
+    feedback: text(PRD_FEEDBACK_MAX).optional().default(''),
+    website: z.string().max(0).optional(),
+    session: Session,
   }),
   z.object({
     mode: z.literal('scope'),
@@ -282,7 +350,10 @@ export const ChatRequestSchema = z.discriminatedUnion('mode', [
     understanding: text(400).optional().default(''),
     answers: Answers.default([]),
     extra: text(800).optional().default(''),
+    // The PRD the visitor approved; when present it decides what gets built.
+    prd: PrdSchema.nullable().optional(),
     website: z.string().max(0).optional(),
+    session: Session,
   }),
 ]);
 
@@ -293,6 +364,8 @@ export const MockupRequestSchema = z.object({
   scope: ScopeSchema.optional(),
   theme: z.enum(THEME_IDS).optional(), // ignored: the copy is style-independent
   description: text(1500),
+  website: z.string().max(0).optional(), // honeypot
+  session: Session,
 });
 
 export const ContactSchema = z.object({
@@ -337,6 +410,7 @@ export const ScopeOrderSchema = z.object({
   brief: text(1500),
   answers: Answers.default([]),
   extra: text(800).optional().default(''),
+  prd: PrdSchema.nullable().optional(),
   scope: ScopeSchema,
   sig: z.string().regex(/^[a-f0-9]{64}$/),
   selected: z.array(z.string().max(60)).max(pricing.rubric.max_items + pricing.rubric.services.length),
@@ -356,6 +430,7 @@ export const BriefOrderSchema = z.object({
   brief: text(1500),
   answers: Answers.default([]),
   extra: text(800).optional().default(''),
+  prd: PrdSchema.nullable().optional(),
   theme: z.enum(THEME_IDS),
   contact: ContactSchema,
   website: z.string().max(0).optional(),

@@ -15,7 +15,8 @@ export default defineConfig({
   trailingSlash: 'ignore',
   // Pages are prerendered and served as static assets; only src/pages/api/* runs in the Worker.
   // Images are optimised with sharp at build time (the Worker never resizes images).
-  adapter: cloudflare({ imageService: 'compile' }),
+  // The custom entry adds the Durable Object that keeps the AI quota counters (src/lib/quota-do.ts).
+  adapter: cloudflare({ imageService: 'compile', workerEntryPoint: { path: 'src/worker.ts', namedExports: ['QuotaCounter'] } }),
   integrations: [
     {
       // Dev only: copy .env* into process.env so server code reads secrets the same way it does on

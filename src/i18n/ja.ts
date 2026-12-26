@@ -141,7 +141,6 @@ const ja: Dict = {
     conceptsNext: '次のコンセプト',
     demo: 'デモを見る',
     details: '詳細と料金を見る',
-    hoverHint: 'カーソルを乗せるとスクロールします',
     tapHint: 'タップするとデモが開きます',
     concepts: [
       {

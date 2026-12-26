@@ -21,6 +21,11 @@ const errors = [];
 try {
   const page = await browser.newPage({ locale, timezoneId: 'Asia/Jakarta', viewport: { width: Number(width), height: 870 } });
   page.setDefaultTimeout(12000);
+  if (process.argv.includes('--xp')) {
+    await page.addInitScript(() => {
+      if (window === window.top) localStorage.setItem('skyland-theme', 'xp');
+    });
+  }
   await page.addInitScript((loc) => window.top === window && localStorage.setItem('skyland-lang', loc), locale);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -34,6 +39,7 @@ try {
   await page.goto(base + route, { waitUntil: 'networkidle' });
   assert.equal(await page.locator('html').getAttribute('lang'), locale);
   assert.equal(await page.locator('main.consult').getAttribute('data-fixture'), '1');
+  if (process.argv.includes('--xp')) assert.equal(await page.getAttribute('html', 'data-theme'), 'xp');
   await shot('start');
 
   // 1. A one-line brief.
@@ -62,11 +68,30 @@ try {
   assert.match(await page.innerText('.chat-log'), { en: /one more thing/i, id: /satu hal lagi/i, ja: /もう1点/ }[locale]);
   await page.locator('.q .opt').first().click();
 
-  // 3. Anything to add? → that's all. Then a style.
-  await page.waitForSelector('.chips .chip-btn.sel');
-  await page.click('.chips .chip-btn.sel');
+  // 3. A style while the PRD is written; then the PRD: folded with a "read more" pill, opened and folded again,
+  //    revised once, approved.
   await page.waitForSelector('.tcard');
   await page.locator('.tcard').first().click();
+  await page.waitForSelector('.prd [data-prd-approve]');
+  const prd = page.locator('.prd').first();
+  assert.equal(await prd.locator('.clp-btn').getAttribute('aria-expanded'), 'false');
+  assert.ok(await prd.locator('.clp-fade').isVisible(), 'a folded PRD shows its fade');
+  await shot('prd');
+  await prd.locator('.clp-btn').click();
+  assert.equal(await prd.locator('.clp-btn').getAttribute('aria-expanded'), 'true');
+  assert.ok((await prd.locator('.prd-tag').count()) > 0, 'assumed points are marked');
+  await page.waitForTimeout(500);
+  await shot('prd-open');
+  await prd.locator('.clp-btn').click();
+  await prd.locator('[data-prd-revise]').click();
+  await page.fill('.composer-bar textarea', { en: 'Please add an FAQ page', id: 'Tolong tambah halaman FAQ', ja: 'FAQページを追加してください' }[locale]);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.prd-ver:not(.old)');
+  assert.equal(await page.locator('.prd').count(), 2);
+  assert.equal(await page.locator('[data-prd-revise]').count(), 0, 'one revision only');
+  assert.match(await page.locator('.prd').nth(1).innerText(), /FAQ/);
+  await shot('prd-revised');
+  await page.locator('.prd').nth(1).locator('[data-prd-approve]').click();
 
   // 4. The invoice: toggles move the total and pull dependents along. Promo codes are offered in every market.
   await page.waitForSelector('.inv');
@@ -94,6 +119,8 @@ try {
   // 6. Contact, validation, consent never restored, order.
   await page.click('.inv-actions .btn-primary');
   await page.waitForSelector('.contact');
+  // Name, email, WhatsApp and consent carry a red star, and the legend explains it once.
+  assert.equal(await page.locator('.contact .req').count(), 5);
   await page.click('.contact button[type=submit]');
   await page.waitForSelector('.contact [aria-invalid=true]');
   await page.fill('.contact input[autocomplete=name]', 'Test Client');

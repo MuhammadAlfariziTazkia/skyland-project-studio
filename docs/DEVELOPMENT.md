@@ -32,7 +32,7 @@ Optional Turnstile sebaiknya tidak diaktifkan pada fixture lokal.
 | `npm run build` | Prerender + bundle Worker Cloudflare di `dist/_worker.js` | Tidak mengirim request AI/email atau deploy |
 | `npm run preview` | Command Astro preview | Untuk runtime Cloudflare asli pakai `npx wrangler dev --env-file .env.local` setelah build |
 | `node scripts/e2e-consult.mjs <base> <en\|id\|ja> <width>` | Walkthrough sampai order + screenshots | Memerlukan server fixture lokal |
-| `node scripts/check-xp.mjs <base> [--shots]` | Experimental mode: tanpa flash, persistensi, ajakan sekali, reduced motion, tanpa WebGL, kontras, overflow 3 lebar × 2 mode | Tidak mengirim apa pun; screenshot `.shots/xp/` bukan assertion visual |
+| `node scripts/check-xp.mjs <base> [--shots]` | Experimental mode, persistensi, ajakan, posisi baca, zoom monitor, pergantian otomatis, FAQ, reduced motion, kegagalan renderer/WebGL, kontras dan jarak tepi | Tidak mengirim apa pun; screenshot `.shots/xp/` bukan assertion visual |
 | `node scripts/shots.mjs <base> <paths...>` | Responsive screenshot/overflow | Exit nonzero saat horizontal overflow |
 
 Build menulis `dist/` (static assets + `_worker.js`). Wrangler adalah devDependency;
@@ -62,6 +62,9 @@ node scripts/e2e-consult.mjs http://127.0.0.1:4532 id 375
 node scripts/e2e-consult.mjs http://127.0.0.1:4532 en 1280
 node scripts/e2e-consult.mjs http://127.0.0.1:4532 ja 390
 node scripts/check-chat.mjs http://127.0.0.1:4532
+node scripts/check-chat.mjs http://127.0.0.1:4532 --xp
+node scripts/e2e-consult.mjs http://127.0.0.1:4532 id 375 --xp
+WIDTHS=320,360,375,390,430,768,960,1024,1280,1440,1920 node scripts/check-xp.mjs http://127.0.0.1:4532
 CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
   PAGES=/consult/,/id/konsultasi/ node scripts/audit-responsive.mjs http://127.0.0.1:4532
 ```
@@ -226,3 +229,20 @@ dan batas yang belum diverifikasi. Untuk task berlanjut gunakan
 [template handoff](HANDOFF_TEMPLATE.md), sebutkan dirty tree milik pengguna,
 dan next step yang spesifik. Commit/deploy sesuai scope instruksi pemilik;
 menyusun dokumentasi tidak berarti semua gap harus ikut diperbaiki.
+
+## Aset meja kerja 3D
+
+Tekstur dan geometri dibuat langsung oleh modul Three.js. Kedua poster WebP
+di `public/studio/` sudah siap untuk build. Setelah perubahan pada model,
+posisi pandang, lampu, atau shader, render ulang poster melalui Astro dev
+lokal yang sudah berjalan. Script memerlukan WebGL2 dan memakai `CHROME_PATH`
+jika disetel.
+
+```sh
+node scripts/render-studio.mjs http://127.0.0.1:4532
+```
+
+Periksa layar monitor saat scroll maju dan mundur, lalu uji kembali dengan
+reduced motion. Jalankan `check-xp.mjs` untuk memeriksa zoom, pergantian
+layanan, putaran empat langkah termasuk efek mengetik, jeda dan lanjut,
+ukuran foto serta perilaku FAQ.

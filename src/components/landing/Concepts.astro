@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import Playback from './Playback.astro';
 import { CONCEPT_VISUALS } from '../concept/visuals';
 import { getDict } from '../../i18n';
 import { conceptPath } from '../../i18n/routes';
@@ -11,9 +12,11 @@ const t = getDict(locale);
 const w = t.work;
 
 // Concepts are demo sites hosted in public/samples/. The shot is a tall full-page capture
-// (scripts/capture-portfolio.mjs) that the frame pans through on hover; the card wears the concept's own palette.
+// (scripts/capture-portfolio.mjs) that the current card's frame pans through on its own while the section is on
+// screen, with the shared playback button to pause it; the card wears the concept's own palette.
 const visuals = CONCEPT_VISUALS;
 const many = w.concepts.length > 1;
+const total = String(w.concepts.length).padStart(2, '0');
 ---
 <div class="concepts stack" data-reveal>
   <div class="head">
@@ -21,21 +24,26 @@ const many = w.concepts.length > 1;
       <span class="eyebrow">{w.conceptsEyebrow}</span>
       <p class="lead">{w.conceptsLead}</p>
     </div>
-    {many && (
-      <div class="arrows">
-        <button type="button" data-arrow="-1" aria-label={w.conceptsPrev}><span aria-hidden="true">←</span></button>
-        <button type="button" data-arrow="1" aria-label={w.conceptsNext}><span aria-hidden="true">→</span></button>
-      </div>
-    )}
+    <div class="controls">
+      <Playback locale={locale} label={w.conceptsEyebrow} />
+      {many && (
+        <div class="arrows">
+          <button type="button" data-arrow="-1" aria-label={w.conceptsPrev}><span aria-hidden="true">←</span></button>
+          <button type="button" data-arrow="1" aria-label={w.conceptsNext}><span aria-hidden="true">→</span></button>
+        </div>
+      )}
+    </div>
   </div>
 
+  <div class="stage">
+  <div class="xp-floor" aria-hidden="true"></div>
   <div class:list={['grid', { multi: many }]} role={many ? 'group' : undefined} aria-label={many ? w.conceptsEyebrow : undefined} data-rail>
-    {w.concepts.map((c) => {
+    {w.concepts.map((c, i) => {
       const v = visuals[c.key];
       return (
         <article class="concept" style={`--bg:${v.bg};--fg:${v.fg};--accent:${v.accent};--link:${v.link}`}>
           <div class="body">
-            <span class="cat mono">{c.category}</span>
+            <span class="cat mono">{c.category}<span class="idx" aria-hidden="true">{String(i + 1).padStart(2, '0')} / {total}</span></span>
             <div class="title">
               <h3>{c.name}</h3>
               <span class="type">{c.type}</span>
@@ -56,11 +64,12 @@ const many = w.concepts.length > 1;
                 <Image src={v.shot} alt={w.desktopAlt(c.name)} widths={[640, 900, 1280]} sizes="(min-width: 1024px) 560px, 100vw" loading="lazy" />
               </div>
             </div>
-            <span class="hint"><span class="on-hover"><b aria-hidden="true">↓</b> {w.hoverHint}</span><span class="on-touch">{w.tapHint} ↗</span></span>
+            <span class="hint">{w.tapHint} ↗</span>
           </a>
         </article>
       );
     })}
+  </div>
   </div>
 
   {many && (
@@ -73,33 +82,148 @@ const many = w.concepts.length > 1;
 </div>
 
 <script>
+  import { previewCycle } from '../../scripts/preview-cycle';
+
   // The rail is a native scroll-snap container at every width: the section keeps the same height
   // however many concepts there are. The dots and arrows only mirror and nudge where it already is.
+  // The current card's screenshot pans top → bottom → top on the shared playback clock. The page wheel
+  // never goes to the preview: it only moves on its own, and the playback button pauses it.
+  const PAN = 14000;
+  const EASE = 'cubic-bezier(.45, 0, .3, 1)';
+  const FRAMES: Keyframe[] = [
+    { offset: 0, objectPosition: '50% 0%' },
+    { offset: 0.08, objectPosition: '50% 0%', easing: EASE },
+    { offset: 0.7, objectPosition: '50% 100%' },
+    { offset: 0.88, objectPosition: '50% 100%', easing: EASE },
+    { offset: 1, objectPosition: '50% 0%' },
+  ];
+
   document.querySelectorAll<HTMLElement>('.concepts').forEach((root) => {
     const rail = root.querySelector<HTMLElement>('[data-rail]');
+    if (!rail) return;
     const dots = root.querySelector<HTMLElement>('[data-dots]');
-    if (!rail || !dots) return;
-    const buttons = [...dots.querySelectorAll<HTMLButtonElement>('[data-dot]')];
+    const buttons = dots ? [...dots.querySelectorAll<HTMLButtonElement>('[data-dot]')] : [];
     const arrows = [...root.querySelectorAll<HTMLButtonElement>('[data-arrow]')];
+    const real = [...rail.children] as HTMLElement[];
+    const n = real.length;
+
+    // Experimental's stage loops: the set is rendered three times and the reader stays in the middle copy.
+    // When a scroll comes to rest on an outer copy, the rail jumps one set width to the identical card in the
+    // middle, so the first concept has the last one on its left. Copies are hidden from assistive tech and
+    // the tab order, and Light hides them entirely (it stays a plain rail with an end).
+    const copy = () => real.map((card) => {
+      const c = card.cloneNode(true) as HTMLElement;
+      c.dataset.clone = '';
+      // Not inert: a copy beside the centre must still take the click that brings it there.
+      c.setAttribute('aria-hidden', 'true');
+      c.querySelectorAll<HTMLElement>('a, button').forEach((el) => { el.tabIndex = -1; });
+      return c;
+    });
+    if (n > 1) { rail.prepend(...copy()); rail.append(...copy()); }
     const cards = [...rail.children] as HTMLElement[];
+    const loop = () => n > 1 && cards[0].offsetWidth > 0;
+    const logical = (i: number) => ((i % n) + n) % n;
+
     const behavior = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
-    const sync = () => {
-      const middle = rail.scrollLeft + rail.clientWidth / 2;
-      let near = 0;
-      cards.forEach((card, i) => {
-        if (Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle) < Math.abs(cards[near].offsetLeft + cards[near].offsetWidth / 2 - middle)) near = i;
-      });
-      buttons.forEach((b, i) => b.setAttribute('aria-current', String(i === near)));
-      const max = rail.scrollWidth - rail.clientWidth;
-      arrows.forEach((a) => { a.disabled = Number(a.dataset.arrow) < 0 ? rail.scrollLeft <= 1 : rail.scrollLeft >= max - 1; });
+    const leftOf = (card: HTMLElement) => card.offsetLeft - (card.offsetParent === rail ? 0 : rail.offsetLeft);
+    // Light snaps cards to the start edge; Experimental's stage snaps them to the centre.
+    const centred = () => getComputedStyle(real[0]).scrollSnapAlign.includes('center');
+    const targetOf = (card: HTMLElement) => (centred() ? leftOf(card) + card.offsetWidth / 2 - rail.clientWidth / 2 : leftOf(card));
+
+    // `current` is a DOM index into `cards`; the real (middle) copy of concept i is cards[n + i].
+    let current = n > 1 ? n : 0;
+    let running = false;
+    let anim: Animation | undefined;
+    const start = () => {
+      anim?.cancel();
+      const img = cards[current]?.querySelector<HTMLImageElement>('.screen img');
+      anim = img?.animate(FRAMES, { duration: PAN, fill: 'forwards' });
     };
-    rail.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
+    const cycle = previewCycle(root, rail, PAN, start, (run) => {
+      running = run;
+      if (run) start();
+      else anim?.pause();
+    });
+
+    const sync = () => {
+      // Current = the card at the snap point. Start edge (Light): at the end of the rail, where the last
+      // cards can't reach that edge, the last one, so with two cards in view it is the left one, not the
+      // second. Centre (Experimental): the card nearest the middle, copies included.
+      const max = rail.scrollWidth - rail.clientWidth;
+      const looping = loop();
+      const mid = centred();
+      const pool = looping ? cards : real;
+      const point = (card: HTMLElement) => (mid ? leftOf(card) + card.offsetWidth / 2 : leftOf(card));
+      const edge = mid ? rail.scrollLeft + rail.clientWidth / 2 : rail.scrollLeft + (parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0);
+      let near = pool[0];
+      pool.forEach((card) => { if (Math.abs(point(card) - edge) < Math.abs(point(near) - edge)) near = card; });
+      if (!mid && pool.length > 1 && max > 1 && rail.scrollLeft >= max - 1) near = pool[pool.length - 1];
+      const at = cards.indexOf(near);
+      cards.forEach((card, i) => card.classList.toggle('current', i === at));
+      buttons.forEach((b, i) => b.setAttribute('aria-current', String(i === logical(at))));
+      arrows.forEach((a) => { a.disabled = !looping && (Number(a.dataset.arrow) < 0 ? rail.scrollLeft <= 1 : rail.scrollLeft >= max - 1); });
+      if (at === current) return;
+      const same = logical(at) === logical(current);
+      const was = anim;
+      current = at;
+      if (same && was) {
+        // The loop jumped to the twin of the same concept: carry the pan over so the screen doesn't restart.
+        const time = was.currentTime;
+        const paused = was.playState === 'paused';
+        start();
+        if (anim) { anim.currentTime = time; if (paused) anim.pause(); }
+        was.cancel();
+      } else {
+        was?.cancel();
+        anim = undefined;
+        if (running) { start(); cycle.restart(); }
+      }
+    };
+
+    // At rest on an outer copy, jump to the middle one. Never mid-gesture: wait for the scroll to end and for
+    // the finger to lift (scrollend where supported, otherwise a short quiet period).
+    let touching = false;
+    const settle = () => {
+      if (!loop() || touching) return;
+      sync();
+      const shift = current < n ? n : current >= 2 * n ? -n : 0;
+      if (!shift) return;
+      rail.scrollTo({ left: rail.scrollLeft + leftOf(cards[current + shift]) - leftOf(cards[current]), behavior: 'instant' });
+      sync();
+    };
+    let quiet = 0;
+    const later = () => { clearTimeout(quiet); quiet = window.setTimeout(settle, 160); };
+    if ('onscrollend' in rail) rail.addEventListener('scrollend', settle);
+    rail.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+    rail.addEventListener('touchend', () => { touching = false; later(); }, { passive: true });
+    rail.addEventListener('scroll', () => {
+      requestAnimationFrame(sync);
+      if (!('onscrollend' in rail)) later();
+    }, { passive: true });
     addEventListener('resize', () => requestAnimationFrame(sync), { passive: true });
-    buttons.forEach((b, i) => b.addEventListener('click', () => rail.scrollTo({ left: cards[i].offsetLeft - rail.offsetLeft, behavior: behavior() })));
+    const place = (card: HTMLElement) => rail.scrollTo({ left: targetOf(card), behavior: 'instant' });
+    // The modes snap differently (start edge vs centre) and only Experimental shows the copies: keep the same
+    // concept in place across a switch. Deferred a frame: theme.ts restores the reader's vertical position
+    // right after dispatching, and a scroll here in the same task can disturb that.
+    document.addEventListener('skyland-theme-change', () => requestAnimationFrame(() => {
+      current = n > 1 ? n + logical(current) : current;
+      place(cards[current]);
+      sync();
+    }));
+    buttons.forEach((b, i) => b.addEventListener('click', () => rail.scrollTo({ left: targetOf(cards[n > 1 ? n + i : i]), behavior: behavior() })));
+    // On the Experimental stage a side card is a step, not a link: clicking it brings it to the centre.
+    // Only the centred screen opens the live demo. Light keeps every visible screen a link. The listener sits on
+    // the whole card: a side screen is pushed back in 3D, so the click can land on the card box in front of it.
+    cards.forEach((card) => card.addEventListener('click', (e) => {
+      if (card.classList.contains('current') || document.documentElement.dataset.theme !== 'xp') return;
+      e.preventDefault();
+      rail.scrollTo({ left: targetOf(card), behavior: behavior() });
+    }));
     arrows.forEach((a) => a.addEventListener('click', () => {
       const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
-      rail.scrollBy({ left: Number(a.dataset.arrow) * (cards[0].offsetWidth + gap), behavior: behavior() });
+      rail.scrollBy({ left: Number(a.dataset.arrow) * (real[0].offsetWidth + gap), behavior: behavior() });
     }));
+    place(cards[current]);
     sync();
   });
 </script>
@@ -110,6 +234,9 @@ const many = w.concepts.length > 1;
   .head-text { gap: 6px; max-width: 620px; }
   .head .lead { font-size: 15px; }
 
+  .stage { position: relative; }
+  .xp-floor, .cat .idx, .concept[data-clone] { display: none; }
+  .controls { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
   .arrows { display: none; gap: 8px; flex: none; }
   .arrows button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); font-size: 16px; cursor: pointer; transition: border-color .2s, color .2s, opacity .2s; }
   .arrows button:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
@@ -120,13 +247,15 @@ const many = w.concepts.length > 1;
 
   /* Two or more concepts: a snap rail where the next card peeks in, so nothing is hidden the way
      a carousel hides it. The rail stays a rail on desktop too, so adding a fifth concept makes the
-     section wider to scroll through rather than taller. No auto-advance — that would cut the
-     card's own 7s hover pan in half. */
+     section wider to scroll through rather than taller. No auto-advance between cards — only the
+     current card's screenshot pans. overflow-y is hidden, not the auto that overflow-x: auto implies:
+     a rail that can scroll vertically even 1px catches the page's trackpad gesture and stalls it. */
   .grid.multi {
     grid-auto-flow: column;
     grid-auto-columns: 88%;
     gap: 14px;
     overflow-x: auto;
+    overflow-y: hidden;
     overscroll-behavior-inline: contain;
     scroll-snap-type: x mandatory;
     margin-inline: calc(var(--gutter) * -1);
@@ -185,22 +314,10 @@ const many = w.concepts.length > 1;
   .frame { border-radius: 14px 0 0 0; background: var(--bg); box-shadow: 0 -10px 44px rgba(0, 0, 0, .35); }
   .frame .browser-bar { background: #fff; }
   .screen { position: relative; aspect-ratio: 16 / 11; overflow: hidden; background: var(--bg); }
-  .screen img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transition: object-position 1.4s var(--ease); }
-  .screen::after { content: ''; position: absolute; inset: auto 0 0; height: 40%; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 70%, transparent)); transition: opacity .4s; pointer-events: none; }
+  .screen img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+  .screen::after { content: ''; position: absolute; inset: auto 0 0; height: 40%; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 70%, transparent)); pointer-events: none; }
 
   .hint { position: absolute; left: 18px; bottom: 18px; display: inline-flex; font-size: 12.5px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; padding: 7px 14px; transition: opacity .4s; }
-  .hint b { display: inline-block; margin-right: 4px; animation: bob 1.6s var(--ease) infinite; }
-  .on-hover { display: none; }
-  @keyframes bob { 50% { transform: translateY(3px); } }
-
-  @media (hover: hover) {
-    .on-hover { display: inline; }
-    .on-touch { display: none; }
-    .concept:hover .screen img, .visual:focus-visible .screen img { object-position: 50% 100%; transition: object-position 7s cubic-bezier(.45, 0, .3, 1); }
-    .concept:hover .screen::after, .concept:hover .hint, .visual:focus-visible .hint { opacity: 0; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .concept:hover .screen img, .visual:focus-visible .screen img { object-position: 50% 0; }
-    .hint b { animation: none; }
-  }
+  /* Touch only: a pointer already shows the link cursor, and the frame moves on its own. */
+  @media (hover: hover) { .hint { display: none; } }
 </style>

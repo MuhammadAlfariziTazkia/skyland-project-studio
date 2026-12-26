@@ -5,7 +5,7 @@ import pricing from '../../data/pricing.json';
 import { SITE } from '../config/site';
 import { PAGE_COPY, FEATURE_COPY, MULTIPLIER_COPY, SERVICE_COPY } from '../i18n/catalog';
 import { formatPrice, visiblePages, quotePriceText, type Quote, getTemplate, templateSelection } from './pricing';
-import type { BriefOrder, Locale, OrderRequest, ScopeOrder } from './schemas';
+import type { BriefOrder, Locale, OrderRequest, Prd, ScopeOrder } from './schemas';
 import { foundationCopy, qtyText, serviceCopy, serviceKey, tierOf, type ScopeQuote } from './scope';
 import { THEMES } from './mockup/themes';
 
@@ -185,6 +185,32 @@ ${o.answers.map((a) => `<p style="margin:10px 0 0;font-size:13.5px"><span style=
 ${o.extra ? `${h(L[1])}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(o.extra)}</p>` : ''}`;
 };
 
+/**
+ * The compact PRD the client approved in the chat. It describes, it does not price: the signed scope does that.
+ * The owner's copy marks the PM's assumptions and the sources each point rests on.
+ */
+function prdHtml(prd: Prd | null | undefined, lang: Locale, forOwner: boolean) {
+  if (!prd) return '';
+  const L = {
+    en: { title: 'The website you approved', pages: 'Pages', visitors: 'Visitors can', owner: 'You manage', content: 'Material', client: 'from you', us: 'by us', out: 'Not included', alt: 'Instead', ass: 'Assumptions', changed: 'Changed on request' },
+    id: { title: 'Gambaran website yang disetujui', pages: 'Halaman', visitors: 'Pengunjung bisa', owner: 'Dikelola sendiri', content: 'Materi', client: 'dari klien', us: 'kami buatkan', out: 'Tidak termasuk', alt: 'Sebagai gantinya', ass: 'Asumsi', changed: 'Diubah atas permintaan' },
+    ja: { title: 'ご承認いただいたサイト概要', pages: 'ページ', visitors: '訪問者ができること', owner: 'ご自身で管理', content: '素材', client: 'お客様', us: '当方で作成', out: '含まないもの', alt: '代わりに', ass: '前提条件', changed: 'ご要望による変更' },
+  }[lang];
+  const tag = (p: { basis: string; refs: number[] }) => (forOwner ? ` <code style="color:#8a97b0;font-size:11px">${p.basis === 'assumed' ? 'ASUMSI' : p.basis === 'standard' ? 'standar' : `sumber ${p.refs.join(',')}`}</code>` : '');
+  const list = (items: string[]) => (items.length ? `<ul style="margin:0;padding-left:20px;font-size:13.5px;color:#33415e;line-height:1.55">${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
+  const sub = (label: string) => `<p style="margin:12px 0 4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a97b0">${label}</p>`;
+  return `${h(L.title)}<div style="border:1px solid #e3e9f5;border-radius:12px;padding:14px 16px">
+<p style="margin:0;font-size:15px;font-weight:800;color:#0b1a3a">${esc(prd.title)}</p><p style="margin:4px 0 0;font-size:14px;color:#33415e">${esc(prd.oneLiner)}</p>
+${prd.changes.length ? `${sub(L.changed)}${list(prd.changes.map(esc))}` : ''}
+${prd.pages.length ? `${sub(L.pages)}${list(prd.pages.map((p) => `<b>${esc(p.name)}</b> — ${esc(p.purpose)}${p.contains.length ? `<br><span style="color:#6a7894;font-size:12.5px">${esc(p.contains.join(' · '))}</span>` : ''}${tag(p)}`))}` : ''}
+${prd.visitorCan.length ? `${sub(L.visitors)}${list(prd.visitorCan.map((p) => `${esc(p.text)}${tag(p)}`))}` : ''}
+${prd.ownerCan.length ? `${sub(L.owner)}${list(prd.ownerCan.map((p) => `${esc(p.text)}${tag(p)}`))}` : ''}
+${prd.content.length ? `${sub(L.content)}${list(prd.content.map((p) => `${esc(p.text)} <span style="color:#6a7894">(${p.by === 'us' ? L.us : L.client})</span>${tag(p)}`))}` : ''}
+${prd.notIncluded.length ? `${sub(L.out)}${list(prd.notIncluded.map((n) => `<b>${esc(n.need)}</b>${n.alternative ? `<br>${L.alt}: ${esc(n.alternative)}` : ''}`))}` : ''}
+${prd.assumptions.length ? `${sub(L.ass)}${list(prd.assumptions.map(esc))}` : ''}
+</div>`;
+}
+
 function scopeTable(o: ScopeOrder, selected: readonly string[], q: ScopeQuote, lang: Locale, forOwner: boolean) {
   const L = {
     en: { off: 'Not included (switched off)', total: 'Total', discuss: 'To be discussed', out: 'Not built automatically', alt: 'Instead', ass: 'Notes', features: 'Features we build', services: 'Content services' },
@@ -268,6 +294,7 @@ ${h('Kontak klien')}${contactTable(c, id, `${row('Bahasa / pasar', `${o.locale.t
 ${c.notes ? `${h('Catatan klien')}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(c.notes)}</p>` : ''}
 ${why.length ? `<p style="margin:16px 0 0;padding:12px 14px;background:#fff7e6;border:1px solid #f5d9a8;border-radius:10px;font-size:13.5px">⚠️ Angka tidak ditampilkan ke klien: ${esc(why.join('; '))}.</p>` : ''}
 ${transcript(o, 'id')}
+${prdHtml(o.prd, 'id', true)}
 ${h('Ringkasan')}<p style="margin:0;font-size:14px;color:#33415e">${esc(o.scope.summary)}</p>
 ${h('Rincian fitur dan harga')}${scopeTable(o, selected, q, 'id', true)}
 <p style="margin:20px 0 0;font-size:12.5px;color:#8a97b0">Kode di samping fitur: tier · anchor · driver (s layar, d jenis data, r peran, w alur status, x layanan luar, b aturan). Lampiran: data konsultasi (.json)${mock.length ? ' dan contoh beranda (.html)' : ''}.</p>
@@ -284,7 +311,7 @@ ${h('Rincian fitur dan harga')}${scopeTable(o, selected, q, 'id', true)}
 <div style="background:#2459e0;color:#fff;padding:20px 24px"><div style="font-size:12px;letter-spacing:.1em;opacity:.8">${T.kicker} · ${id}</div><div style="font-size:22px;font-weight:800;margin-top:4px">${T.title}</div></div>
 <div style="padding:8px 24px 24px">
 <p style="font-size:14.5px;line-height:1.6;color:#33415e">${T.body}</p>
-${h(esc(o.scope.title))}<p style="margin:0;font-size:14px;color:#33415e">${esc(o.scope.summary)}</p>
+${o.prd ? prdHtml(o.prd, lang, false) : `${h(esc(o.scope.title))}<p style="margin:0;font-size:14px;color:#33415e">${esc(o.scope.summary)}</p>`}
 ${h(T.breakdown)}${scopeTable(o, selected, q, lang, false)}
 <p style="font-size:13px;color:#6a7894;line-height:1.6">${paymentNote(lang)}</p>
 <p style="font-size:14px;margin-top:20px">— Muhammad Alfarizi Tazkia<br><span style="color:#6a7894">${SITE.name}</span></p>
@@ -305,6 +332,7 @@ export async function sendBriefEmails(o: BriefOrder, id: string) {
 ${h('Kontak klien')}${contactTable(c, id, `${row('Bahasa / pasar', `${o.locale.toUpperCase()} / ${o.region}`)}${row('Gaya', THEMES[o.theme].name.id)}`)}
 ${c.notes ? `${h('Catatan klien')}<p style="margin:0;font-size:14px;color:#33415e">${nl2br(c.notes)}</p>` : ''}
 ${transcript(o, 'id')}
+${prdHtml(o.prd, 'id', true)}
 </div>`);
   await t.sendMail({ from, to: owner, replyTo: `"${c.name}" <${c.email}>`, subject: `[Skyland] Brief baru ${id} (tanpa harga)`, html: ownerHtml });
   const T = {

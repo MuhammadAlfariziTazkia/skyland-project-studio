@@ -181,6 +181,111 @@
 .mock-wrap { display: flex; flex-direction: column; gap: 10px; }
 .mock-wrap .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
+/* Required fields: a red star on the label, explained once above the form. */
+.req { color: #e5484d; font-weight: 700; margin-left: 2px; }
+.contact .req-note { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--warm-muted); }
+.contact label > span:first-child { display: inline; }
+
+/* PRD: the website plan as a one-page document inside the chat. */
+.prd { display: flex; flex-direction: column; gap: 10px; transition: opacity .3s; }
+.prd.old { opacity: .6; }
+.prd.old:hover, .prd.old:focus-within { opacity: 1; }
+.prd-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prd-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); }
+.prd-kicker svg { width: 15px; height: 15px; }
+.prd-ver { font-size: 11.5px; font-weight: 700; color: #12804f; background: var(--green-soft); border-radius: 999px; padding: 2px 9px; }
+.prd-ver.old { color: var(--warm-muted); background: var(--ai-bubble); }
+.prd-title { margin: 0; font-size: 19px; line-height: 1.3; letter-spacing: -.01em; color: var(--ink); }
+.prd-one { margin: 4px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+.prd-meta { display: grid; gap: 8px; margin: 16px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--ai-bubble); }
+.prd-meta dt { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--warm-muted); }
+.prd-meta dd { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+.prd-sec { margin-top: 16px; }
+.prd-sec h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--warm-muted); }
+.prd-count { font-size: 11px; letter-spacing: 0; color: var(--blue); background: var(--blue-soft); border-radius: 999px; padding: 1px 7px; }
+.prd-changes { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--chat-line); background: var(--ai-bubble); }
+.prd-pages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.prd-pages li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; }
+.prd-num { width: 24px; height: 24px; border-radius: 8px; background: var(--blue-soft); color: var(--blue); font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.prd-pages b { font-size: 14.5px; color: var(--ink); }
+.prd-pages p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.prd-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.prd-chips span { font-size: 12px; line-height: 1.4; color: var(--ink-2); border: 1px solid var(--chat-line); border-radius: 999px; padding: 2px 9px; }
+.prd-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.prd-points li { position: relative; padding-left: 20px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.prd-points li::before { content: ''; position: absolute; left: 3px; top: .5em; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--blue); }
+.prd-changes .prd-points li::before { border-color: var(--green); background: var(--green); }
+.prd-out li::before { border-color: var(--warm-muted); border-radius: 2px; transform: rotate(45deg) scale(.8); }
+.prd-out span { color: var(--muted); }
+.prd-ass li { font-size: 13.5px; color: var(--ink-2); }
+.prd-ass li::before { border-style: dashed; border-color: #c08a1e; }
+.prd-cols { display: grid; gap: 12px; }
+.prd-col-label { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+/* Points the PM assumed: the visitor should see at a glance what to correct. */
+.prd-tag { display: inline-block; margin-left: 6px; vertical-align: 1px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; color: #a8660b; background: rgba(245, 166, 35, .13); border: 1px dashed rgba(200, 138, 30, .55); border-radius: 999px; padding: 0 7px; cursor: help; }
+.prd-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; padding-top: 12px; border-top: 1px dashed var(--chat-line); }
+.prd-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.prd-actions .fine { margin: 0; }
+/* After the one revision: further changes go to a person. Quieter than the approve button above it. */
+.prd-more { margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--chat-line); }
+.prd-more > p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.prd-more .link { font-weight: 600; padding: 2px 0; }
+/* Hand-over to WhatsApp / email (src/components/chat/DirectContact.tsx). */
+.direct { display: flex; flex-direction: column; gap: 10px; }
+.direct > p { margin: 0; }
+.direct-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.direct .fine { margin: 0; }
+.direct + .err-actions { margin-top: 10px; }
+@media (max-width: 520px) {
+  .prd-btns .btn, .direct-btns .btn { flex: 1 1 100%; justify-content: center; }
+}
+@media (min-width: 560px) {
+  .prd-meta, .prd-cols { grid-template-columns: 1fr 1fr; }
+}
+
+/* Folded long message: the last lines fade and blur, and a pill button opens the rest. */
+.clp { position: relative; }
+.clp-box { max-height: var(--clp-h, 17rem); overflow: hidden; transition: max-height .42s cubic-bezier(.65, 0, .35, 1); }
+.clp.short .clp-box { max-height: none; }
+.clp:not(.open):not(.short) .clp-box {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 6.5rem), rgba(0, 0, 0, .5) calc(100% - 3.5rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 6.5rem), rgba(0, 0, 0, .5) calc(100% - 3.5rem), transparent);
+}
+.clp-fade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 6.5rem; pointer-events: none;
+  -webkit-backdrop-filter: blur(2.5px); backdrop-filter: blur(2.5px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%); mask-image: linear-gradient(to bottom, transparent, #000 70%);
+}
+.clp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--chat-line); border-radius: 999px; background: var(--chat-bg); color: var(--ink);
+  font-size: 13.5px; font-weight: 650; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(60, 44, 20, .1); transition: transform .2s var(--ease), border-color .2s;
+}
+.clp-btn:hover { border-color: var(--blue); }
+.clp-btn svg { width: 12px; height: 12px; transition: transform .3s; }
+.clp.open .clp-btn svg { transform: rotate(180deg); }
+.clp:not(.open) .clp-btn { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); }
+.clp:not(.open) .clp-btn:hover { transform: translate(-50%, -1px); }
+.clp.open .clp-btn { display: flex; margin: 14px auto 0; }
+
+/* Waiting for the PRD: a document taking shape. */
+.prd-wait { display: flex; flex-direction: column; gap: 14px; }
+.prd-skel { display: flex; flex-direction: column; gap: 9px; }
+.prd-skel i { display: block; height: 11px; border-radius: 6px; background: linear-gradient(90deg, var(--ai-bubble) 0%, var(--chat-line) 50%, var(--ai-bubble) 100%); background-size: 200% 100%; animation: skel 1.6s linear infinite; }
+.prd-skel i:nth-child(1) { width: 46%; height: 16px; }
+.prd-skel i:nth-child(2) { width: 92%; }
+.prd-skel i:nth-child(3) { width: 78%; }
+.prd-skel i:nth-child(4) { width: 85%; }
+.prd-skel i:nth-child(5) { width: 58%; }
+@keyframes skel { to { background-position: -200% 0; } }
+.composer-cancel { display: flex; justify-content: center; margin-top: 4px; }
+.composer-cancel .link { min-height: 36px; font-size: 13px; color: var(--warm-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .clp-box, .clp-btn, .clp-btn svg, .prd { transition: none; }
+  .prd-skel i { animation: none; }
+}
+
 /* On phones a wide card (invoice, form, styles) takes the avatar's column too. */
 @media (max-width: 520px) {
   .msg.wide .av, .msg.wide .av-gap { display: none; }

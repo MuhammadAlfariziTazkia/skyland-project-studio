@@ -1,4 +1,5 @@
 ---
+import Playback from './Playback.astro';
 import { labels } from '../MarketLabels';
 import ServiceIllustration from '../illustrations/ServiceIllustration.astro';
 import { getDict } from '../../i18n';
@@ -17,10 +18,16 @@ const items = SERVICE_KEYS.map((key) => ({ key, ...t.services_list[key], from: l
   <div class="container grid">
     <div class="left" data-reveal>
       <div class="stack head">
-        <span class="eyebrow">{t.services.eyebrow}</span>
+        <div class="playback-row">
+          <span class="eyebrow">{t.services.eyebrow}</span>
+          <Playback locale={locale} label={t.services.eyebrow} />
+        </div>
         <h2 class="h2">{t.services.title}</h2>
         <p class="lead">{t.services.lead}</p>
       </div>
+      <select class="xp-service-picker" aria-label={t.services.eyebrow}>
+        {items.map((s, i) => <option value={i}>{String(i + 1).padStart(2, '0')}  /  {s.name}</option>)}
+      </select>
       <div class="tabs" role="tablist" aria-label={t.services.eyebrow} data-svc-tabs>
         {items.map((s, i) => (
           <button type="button" role="tab" class="tab" id={`svc-tab-${i}`} aria-controls={`svc-panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-svc-tab={i}>
@@ -42,37 +49,42 @@ const items = SERVICE_KEYS.map((key) => ({ key, ...t.services_list[key], from: l
           ))}
         </div>
       </div>
-      {items.map((s, i) => (
-        <div class="detail" role="tabpanel" id={`svc-panel-${i}`} aria-labelledby={`svc-tab-${i}`} hidden={i !== 0} data-svc-panel={i}>
-          <div class="stack info">
-            <h3>{s.name}</h3>
-            <p>{s.desc}</p>
-            <span class="for">{t.services.greatFor} {s.forWho}</span>
-            <a class="more" href={s.href}>{t.services.details} →</a>
+      <div class="details">
+        {items.map((s, i) => (
+          <div class="detail" role="tabpanel" id={`svc-panel-${i}`} aria-labelledby={`svc-tab-${i}`} hidden={i !== 0} data-svc-panel={i}>
+            <div class="stack info">
+              <h3>{s.name}</h3>
+              <p>{s.desc}</p>
+              <span class="for">{t.services.greatFor} {s.forWho}</span>
+              <a class="more" href={s.href}>{t.services.details} →</a>
+            </div>
+            <div class="range">
+              <span>{t.services.range}</span>
+              <b data-market-label={JSON.stringify(s.from)}>{s.from[region]}</b>
+              <small data-market-label={JSON.stringify(s.days)}>{s.days[region]}</small>
+            </div>
           </div>
-          <div class="range">
-            <span>{t.services.range}</span>
-            <b data-market-label={JSON.stringify(s.from)}>{s.from[region]}</b>
-            <small data-market-label={JSON.stringify(s.days)}>{s.days[region]}</small>
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
       <p class="exact">{t.services.exact} <a href={ROUTES.consult[locale]}>{t.services.try} →</a></p>
     </div>
   </div>
 </section>
 
 <script>
+  import { previewCycle } from '../../scripts/preview-cycle';
   document.querySelectorAll<HTMLElement>('[data-svc]').forEach((root) => {
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-svc-tab]')];
+    const picker = root.querySelector<HTMLSelectElement>('.xp-service-picker')!;
     const panels = [...root.querySelectorAll<HTMLElement>('[data-svc-panel]')];
     const track = root.querySelector<HTMLElement>('[data-svc-track]')!;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const slides = Array.from(track.children);
     let cur = 0;
-    let timer = 0;
     const DUR = 3800;
     const show = (i: number, focus = false) => {
       cur = (i + tabs.length) % tabs.length;
+      picker.selectedIndex = cur;
       tabs.forEach((t, j) => {
         const on = j === cur;
         t.setAttribute('aria-selected', String(on));
@@ -82,34 +94,36 @@ const items = SERVICE_KEYS.map((key) => ({ key, ...t.services_list[key], from: l
         if (on) { void t.offsetWidth; t.classList.add('active'); }
       });
       panels.forEach((p, j) => (p.hidden = j !== cur));
-      track.style.transform = `translateY(-${cur * 100}%)`;
+      slides.forEach((slide, j) => {
+        slide.classList.toggle('selected', j === cur);
+        slide.setAttribute('aria-hidden', String(j !== cur));
+      });
+      track.style.setProperty('--slide-y', `-${cur * 100}%`);
       if (focus) tabs[cur].focus();
       const tabsEl = tabs[cur].parentElement!;
       if (tabsEl.scrollWidth > tabsEl.clientWidth) {
         const left = tabsEl.scrollLeft + tabs[cur].getBoundingClientRect().left - tabsEl.getBoundingClientRect().left - 16;
-        tabsEl.scrollTo({ left, behavior: reduce ? 'auto' : 'smooth' });
+        tabsEl.scrollTo({ left, behavior: motion.matches ? 'auto' : 'smooth' });
       }
     };
-    const start = () => { if (reduce) return; stop(); timer = window.setInterval(() => show(cur + 1), DUR); root.classList.remove('paused'); };
-    const stop = () => { clearInterval(timer); root.classList.add('paused'); };
+    const pause = previewCycle(root, track.parentElement!, DUR, () => show(cur + 1));
+    picker.addEventListener('change', () => { pause(); show(picker.selectedIndex); });
     tabs.forEach((t, i) => {
-      t.addEventListener('click', () => { show(i); start(); });
+      t.addEventListener('click', () => { pause(); show(i); });
       t.addEventListener('keydown', (e) => {
         const k = e.key;
         if (['ArrowDown', 'ArrowRight'].includes(k)) { e.preventDefault(); show(cur + 1, true); }
         if (['ArrowUp', 'ArrowLeft'].includes(k)) { e.preventDefault(); show(cur - 1, true); }
       });
     });
-    const hoverable = matchMedia('(hover: hover)').matches;
-    if (hoverable) { root.addEventListener('mouseenter', stop); root.addEventListener('mouseleave', start); }
-    root.addEventListener('focusin', stop);
-    // only rotate while visible
-    new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop()), { threshold: 0.3 }).observe(root);
     show(0);
   });
 </script>
 
 <style>
+  .playback-row { display: flex; align-items: center; justify-content: space-between; margin-block: -7px; }
+  .right { position: relative; }
+  .xp-service-picker { display: none; }
   .grid { display: grid; gap: 40px; align-items: center; }
   @media (min-width: 1024px) { .grid { grid-template-columns: 1fr 1.05fr; gap: 56px; } }
   .left { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
@@ -140,7 +154,7 @@ const items = SERVICE_KEYS.map((key) => ({ key, ...t.services_list[key], from: l
   .right { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
   .viewport { aspect-ratio: 5 / 4; border-radius: 24px; overflow: hidden; background: #eef3ff; border: 1px solid var(--line); box-shadow: 0 30px 60px rgba(36, 89, 224, .1); }
   @media (max-width: 479px) { .viewport { aspect-ratio: 1 / 1; border-radius: 18px; } }
-  .track { height: 100%; transition: transform .9s cubic-bezier(.65, 0, .25, 1); }
+  .track { height: 100%; transform: translateY(var(--slide-y,0%)); transition: transform .9s cubic-bezier(.65, 0, .25, 1); }
   .slide { height: 100%; padding: clamp(14px, 4%, 28px); }
   .detail { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 24px; flex-wrap: wrap; }
   .detail[hidden] { display: none; }

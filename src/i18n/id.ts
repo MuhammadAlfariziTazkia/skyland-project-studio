@@ -134,7 +134,6 @@ const id: Dict = {
     conceptsNext: 'Konsep berikutnya',
     demo: 'Jelajahi demo live',
     details: 'Lihat rincian & harga',
-    hoverHint: 'Arahkan kursor untuk scroll',
     tapHint: 'Ketuk untuk membuka demo live',
     concepts: [
       {

@@ -44,22 +44,42 @@ export function ContactCard({ t, contact, onChange, privacyHref, total, busy, on
     setErrors({});
     onSubmit();
   };
+  const star = (
+    <span class="req" aria-hidden="true">
+      *
+    </span>
+  );
   const field = (key: 'name' | 'email' | 'whatsapp' | 'company', label: string, type = 'text', auto = '') => (
     <label>
-      {label}
+      <span>
+        {label}
+        {key !== 'company' && star}
+      </span>
       <input
         type={type}
         autoComplete={auto}
         value={contact[key]}
+        aria-required={key !== 'company' ? 'true' : undefined}
         aria-invalid={key in errors ? 'true' : undefined}
+        aria-describedby={key !== 'company' && errors[key] ? `ce-${key}` : undefined}
         maxLength={key === 'email' ? 120 : key === 'whatsapp' ? 20 : 100}
         onInput={(e) => set({ [key]: (e.target as HTMLInputElement).value })}
       />
-      {key !== 'company' && errors[key] && <span class="fe">{errors[key]}</span>}
+      {key !== 'company' && errors[key] && (
+        <span class="fe" id={`ce-${key}`}>
+          {errors[key]}
+        </span>
+      )}
     </label>
   );
   return (
     <form class="contact" onSubmit={submit} noValidate>
+      <p class="req-note">
+        <span class="req" aria-hidden="true">
+          *
+        </span>{' '}
+        {c.required}
+      </p>
       <div class="grid2">
         {field('name', c.name, 'text', 'name')}
         {field('company', c.company, 'text', 'organization')}
@@ -71,17 +91,26 @@ export function ContactCard({ t, contact, onChange, privacyHref, total, busy, on
         <textarea rows={2} maxLength={1000} value={contact.notes} onInput={(e) => set({ notes: (e.target as HTMLTextAreaElement).value })} />
       </label>
       <label class="consent">
-        <input type="checkbox" checked={contact.consent} aria-invalid={errors.consent ? 'true' : undefined} onChange={(e) => set({ consent: (e.target as HTMLInputElement).checked })} />
+        <input
+          type="checkbox"
+          checked={contact.consent}
+          aria-required="true"
+          aria-invalid={errors.consent ? 'true' : undefined}
+          aria-describedby={errors.consent ? 'ce-consent' : undefined}
+          onChange={(e) => set({ consent: (e.target as HTMLInputElement).checked })} />
         <span>
           {c.consentBefore}
           <a href={privacyHref} target="_blank" rel="noopener">
             {c.consentLink}
           </a>
           {c.consentAfter}
+          {star}
           {errors.consent && (
             <>
               <br />
-              <span class="fe">{errors.consent}</span>
+              <span class="fe" id="ce-consent">
+                {errors.consent}
+              </span>
             </>
           )}
         </span>

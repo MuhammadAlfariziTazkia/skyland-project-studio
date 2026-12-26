@@ -32,10 +32,28 @@ function sync(theme: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
 }
 
-function apply(theme: Theme) {
+function apply(theme: Theme, entrance = true) {
+  // Reflow can move content by a full viewport. Keep the article or section under the reader.
+  // Hit testing returns <html> inside a View Transition. Measure the actual sections instead.
+  const line = Math.min(innerHeight / 3, 220);
+  const anchor = [...document.querySelectorAll<HTMLElement>(
+    'main > section, #work article.case, #work .concepts, #faq details, footer'
+  )].reverse().find(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.top <= line && rect.bottom >= line;
+  });
+  const before = anchor?.getBoundingClientRect().top;
+  const scrolled = scrollY > 100;
   if (theme === 'xp') root.dataset.theme = 'xp';
   else delete root.dataset.theme;
   sync(theme);
+  document.dispatchEvent(new Event('skyland-theme-change'));
+  if (anchor && before !== undefined && scrolled && anchor.id !== 'top') {
+    scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: 'instant' });
+  } else if (anchor?.id === 'top' && scrolled && theme === 'light') {
+    if (anchor.getBoundingClientRect().bottom < 100) scrollTo({ top: 0, behavior: 'instant' });
+  }
+  runFx(theme, entrance);
 }
 
 let fx: Promise<Fx> | null = null;
@@ -81,7 +99,6 @@ function setTheme(next: Theme, origin: HTMLElement | null) {
     setTimeout(() => root.classList.remove('xp-fade'), 420);
   }
 
-  runFx(next, true);
   if (next === 'xp' && store.get(HINT_KEY) === null) {
     store.set(HINT_KEY, '1');
     setTimeout(showHint, 900);
@@ -144,7 +161,7 @@ function showInvite() {
   store.set(INVITE_KEY, 'shown');
   open(invite);
   headerToggle?.classList.add('xp-pulse');
-  if (live) live.textContent = `${invite.querySelector('b')?.textContent ?? ''}. ${invite.querySelector('p')?.textContent ?? ''}`;
+  if (live) live.textContent = invite.querySelector('[data-xp-accept]')?.textContent?.trim() ?? '';
   inviteTimer = window.setTimeout(() => hideInvite('timeout'), 12000);
 }
 
@@ -187,8 +204,7 @@ addEventListener('storage', (e) => {
   if (e.key !== THEME_KEY) return;
   const next: Theme = e.newValue === 'xp' ? 'xp' : 'light';
   if (next === current()) return;
-  apply(next);
-  runFx(next, false);
+  apply(next, false);
 });
 
 sync(current());

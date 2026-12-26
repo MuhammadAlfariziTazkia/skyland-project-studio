@@ -2,7 +2,7 @@ import { env } from './env';
 // Used only by `astro dev` when OPENAI_API_KEY is empty (or SKYLAND_FIXTURES=1), so the whole chat can be tried
 // locally and in automated browser runs. These are hand-written answers, not a test of the real model.
 import { SAMPLE_MOCKUP } from './mockup/samples';
-import { FollowupSchema, InterviewSchema, MockupSchema, ScopeSchema, type Followup, type Interview, type Locale } from './schemas';
+import { FollowupSchema, InterviewSchema, MockupSchema, PrdSchema, ScopeSchema, type Followup, type Interview, type Locale, type Prd } from './schemas';
 import type { Scope } from './scope';
 
 export const devMode = () => import.meta.env.DEV && !env('OPENAI_API_KEY');
@@ -214,6 +214,61 @@ export function devScope(locale: Locale, text: string): Scope {
         : kind === 'store'
           ? [tr(locale, 'Beranda', 'Home', 'ホーム'), tr(locale, 'Produk', 'Products', '商品'), tr(locale, 'Tentang', 'About', '私たちについて'), tr(locale, 'Kontak', 'Contact', 'お問い合わせ')]
           : [tr(locale, 'Beranda', 'Home', 'ホーム'), 'Menu', tr(locale, 'Tentang', 'About', '私たちについて'), tr(locale, 'Kontak', 'Contact', 'アクセス')],
+  });
+}
+
+/**
+ * The compact PRD for the brief and the picked answers, derived from the scope fixture so the PRD and the
+ * invoice always agree. Points cite the answer that settled them; the location map and the About page are the
+ * PM's assumptions. A revision note that mentions an FAQ adds that page; any other note becomes an assumption.
+ */
+export function devPrd(locale: Locale, brief: string, answers: { question: string; answer: string }[], feedback: string | null): Prd {
+  const l = L(locale);
+  const scope = devScope(locale, [brief, ...answers.map((a) => a.answer), feedback ?? ''].join('\n'));
+  const refOf = (...labels: string[]) => {
+    const i = answers.findIndex((a) => labels.some((label) => a.answer.startsWith(label)));
+    return i < 0 ? [] : [i + 1];
+  };
+  const LABELS: Record<string, string[]> = {
+    packages: [l.myself, l.rarely], products: [l.myself, l.rarely], menu: [l.myself, l.rarely],
+    booking: [l.request, l.auto], reservations: [l.reserve], cart: [l.cart], payment: [l.payOnline], emails: [l.cart], shipping: [l.zones],
+    whatsapp: [l.wa, l.waOrder, l.infoOnly],
+  };
+  const point = (text: string, key: string) => {
+    if (key === 'map') return { text, basis: 'assumed', refs: [] };
+    const refs = refOf(...(LABELS[key] ?? []));
+    return { text, basis: refs.length ? 'client' : 'standard', refs: refs.length ? refs : [0] };
+  };
+  const on = scope.items.filter((i) => i.recommended && i.key !== 'info_pages' && i.key !== 'admin_panel');
+  const owner = on.filter((i) => i.requires.includes('admin_panel') && /managed_list/.test(i.anchor));
+  const visitor = on.filter((i) => !owner.includes(i));
+  const [home, list, about, contact] = scope.pages;
+  const pages = [
+    { name: home, purpose: tr(locale, 'Kesan pertama dan jalan pintas ke hal terpenting.', 'The first impression and shortcuts to what matters most.', '第一印象と主要ページへの入口。'), contains: [tr(locale, 'Judul dan foto utama', 'Headline and main photo', '見出しとメイン写真'), tr(locale, 'Tiga keunggulan', 'Three highlights', '3つの特徴'), tr(locale, 'Tombol hubungi', 'Contact button', '問い合わせボタン')], basis: 'standard', refs: [] },
+    { name: list, purpose: tr(locale, 'Daftar lengkap dengan foto dan harga.', 'The full list with photos and prices.', '写真と価格付きの一覧。'), contains: [tr(locale, 'Foto', 'Photo', '写真'), tr(locale, 'Nama dan harga', 'Name and price', '名前と価格'), tr(locale, 'Deskripsi singkat', 'Short description', '短い説明')], basis: 'client', refs: refOf(l.myself, l.rarely) },
+    { name: about, purpose: tr(locale, 'Cerita singkat usaha.', 'A short story of the business.', '事業の紹介。'), contains: [tr(locale, 'Cerita', 'Story', 'ストーリー'), tr(locale, 'Foto tempat', 'Photos of the place', '店舗写真')], basis: 'assumed', refs: [] },
+    { name: contact, purpose: tr(locale, 'Cara menghubungi dan lokasi.', 'How to get in touch and where to find you.', '連絡先と場所。'), contains: [tr(locale, 'Alamat', 'Address', '住所'), 'WhatsApp', tr(locale, 'Jam buka', 'Opening hours', '営業時間')], basis: 'standard', refs: [] },
+  ];
+  const faq = !!feedback && /faq|tanya jawab|よくある/i.test(feedback);
+  if (faq) pages.push({ name: 'FAQ', purpose: tr(locale, 'Jawaban untuk pertanyaan yang sering masuk.', 'Answers to the questions people often ask.', 'よくある質問への回答。'), contains: [tr(locale, 'Daftar tanya jawab', 'Question and answer list', '質問と回答')], basis: 'client', refs: [answers.length + 1] });
+  const missing = new Set(scope.services.map((x) => x.kind));
+  const matRef = refOf(l.matReady, l.matNoText, l.matNone);
+  return PrdSchema.parse({
+    facts: [{ source: 0, says: brief }, ...answers.map((a, i) => ({ source: i + 1, says: a.answer.slice(0, 160) })), ...(feedback ? [{ source: answers.length + 1, says: feedback }] : [])],
+    title: scope.title,
+    oneLiner: scope.summary,
+    audience: tr(locale, 'Calon pelanggan yang mencari info sebelum menghubungi.', 'Prospective customers looking things up before they get in touch.', '問い合わせ前に情報を探す見込み客。'),
+    mainAction: visitor.some((i) => /booking|reserv|cart/.test(i.key)) ? tr(locale, 'Memesan langsung di website', 'Order directly on the website', 'サイトで直接申し込む') : tr(locale, 'Menghubungi lewat WhatsApp', 'Get in touch on WhatsApp', 'WhatsAppで連絡する'),
+    pages,
+    visitorCan: visitor.map((i) => point(i.does, i.key)),
+    ownerCan: owner.map((i) => point(i.does, i.key)),
+    content: [
+      { text: tr(locale, 'Teks tiap halaman', 'The text of each page', '各ページの文章'), by: missing.has('copywriting') ? 'us' : 'client', basis: 'client', refs: matRef },
+      { text: tr(locale, 'Foto produk dan tempat', 'Photos of products and the place', '商品と店舗の写真'), by: missing.has('visual_assets') ? 'us' : 'client', basis: 'client', refs: matRef },
+    ],
+    notIncluded: scope.outOfScope.map((o) => ({ need: o.need, alternative: o.alternative })),
+    assumptions: [...scope.assumptions, ...(feedback && !faq ? [feedback.slice(0, 160)] : [])].slice(0, 4),
+    changes: feedback ? [faq ? tr(locale, 'Menambahkan halaman FAQ', 'Added an FAQ page', 'FAQページを追加') : tr(locale, 'Catatan Kakak ditambahkan ke asumsi', 'Your note was added to the assumptions', 'ご要望を前提条件に追加')] : [],
   });
 }
 

@@ -33,7 +33,8 @@ build/redeploy; dev perlu restart bila env berubah.
 | PUBLIC_TEST_MARKET | Hanya `npm run dev` | `ID`/`JP`/`GLOBAL` memaksa semua harga ke pasar itu di laptop ini (mis. harga Indonesia saat di Jepang). Kosong = deteksi perangkat. Dibuang dari build produksi, jadi tidak mengubah harga pengunjung |
 | PUBLIC_GSC_VERIFICATION | Public build | Optional token meta Search Console |
 | PUBLIC_TURNSTILE_SITE_KEY | Public build | Optional widget browser |
-| TURNSTILE_SECRET_KEY | Server runtime | Optional verifikasi server hanya plan create |
+| TURNSTILE_SECRET_KEY | Server runtime | Verifikasi server saat interview (awal konsultasi). Kosong di production → warning di log; sangat disarankan diisi karena token konsultasi bergantung pada interview yang terverifikasi |
+| AI_DAILY_BUDGET_USD | Server runtime | Budget AI harian seluruh situs (USD, estimasi dari token). Default 3; `0` mematikan AI. Tercapai → `ai_paused` sampai 00:00 UTC |
 
 Untuk production, isi OpenAI key, Gmail user/password, QUOTE_SECRET kuat, serta
 public domain/kontak yang benar. Tidak ada validator startup terpusat yang
@@ -67,6 +68,25 @@ sendiri, jadi `mail.ts` memberi socket `node:tls` yang dibuka dengan hostname
 
 CPU Workers Free ±10 ms/request (menunggu OpenAI/SMTP tidak dihitung);
 pertimbangkan Workers Paid untuk API bila muncul error batas CPU di log.
+
+Kuota AI: Durable Object `QuotaCounter` (SQLite, tersedia di Workers Free) dengan
+binding `QUOTA` dan migrasi `v1` di `wrangler.jsonc`. Entry Worker kustom
+`src/worker.ts` (`workerEntryPoint` di `astro.config.mjs`) mengekspor class-nya.
+Migrasi ikut ter-deploy oleh `npm run deploy`; push ke git saja tidak cukup.
+Batas Free: 100k request DO/hari dan 100k baris tulis/hari; satu konsultasi penuh
+memakai sekitar 30–40 request DO. Lisensi dicek 25 Des 2026: Self-Serve Subscription
+Agreement (termasuk versi efektif 15 Jan 2027) dan Developer Platform terms tidak
+membatasi pemakaian komersial di paket Free; larangan khusus Free hanya memproses
+data kartu kredit (§2.2.1(h)), yang tidak dilakukan aplikasi ini. Bila binding hilang
+di production, `quotaStore()` jatuh ke counter memory per isolate dan menulis warning.
+
+Langkah dashboard yang disarankan (belum dilakukan oleh kode):
+
+1. Isi pasangan Turnstile (`PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`).
+2. Pasang hard budget limit di project OpenAI dan pakai API key khusus project ini.
+3. Setelah custom domain aktif: tambahkan satu rule rate limiting WAF (gratis) untuk
+   `/api/*`, dan pertimbangkan `workers_dev: false` agar rute `*.workers.dev` tidak
+   melewati rule domain. Keduanya perlu konfirmasi pemilik.
 
 Urutan operasional pada perubahan yang memang akan dideploy:
 
@@ -133,9 +153,11 @@ Order ada di inbox dan lampiran. Penghapusan data harus mempertimbangkan browser
 inbox, lampiran yang diunduh, dan log operasional. Tidak ada endpoint delete data.
 
 Rate limiter memory membantu instance lokal tetapi tidak memberi kuota yang
-reliable lintas instance. Pengendalian biaya/traffic pada dashboard penyedia
-harus ditangani sebagai konfigurasi deployment; audit ini tidak memastikan
-spend cap atau firewall rule telah aktif.
+reliable lintas instance; kuota AI yang reliable ada di Durable Object (lihat
+Deployment dan [API_AI](API_AI.md#kuota-ai-pencegahan-abuse)). Counter menyimpan IP
+dalam bentuk hash HMAC dan id perangkat acak; setiap object menghapus isinya lewat
+alarm setelah window-nya lewat (maks. 3 hari; spend 2 hari). Spend cap OpenAI dan
+rule firewall tetap konfigurasi deployment; audit ini tidak memastikan keduanya aktif.
 
 ## Troubleshooting berdasarkan jalur kode
 
@@ -153,7 +175,9 @@ spend cap atau firewall rule telah aktif.
 | Harga browser vs server berbeda | Deploy/public env, katalog versi lama, state >24 pages, promo stale |
 | Preview tidak mengikuti perubahan brief/section | planKey hanya mencakup subset field |
 | Form create menunggu verifikasi | Pasangan Turnstile setting, token expire/widget render |
-| API 429 | Map satu jam instance; shared label ai, header IP/proxy |
+| API 429 | `rate_limited`: map satu jam / burst 12 per 10 menit; `consult_limit`: kuota perangkat (cookie `sky_d`), IP, atau langkah konsultasi |
+| API 401 `session_expired` | Token konsultasi hilang (percakapan dari sebelum fitur kuota, atau interview gagal jaringan), diubah, atau >3 hari |
+| API 503 `ai_paused` | Budget harian tercapai; cek AI_DAILY_BUDGET_USD dan log `[openai]` |
 | EN selalu berpindah ke ID | Bahasa/zona browser, skyland-lang; pilih bahasa secara manual |
 | URL /samples/nama/ gagal di dev | Middleware samples-dir-index dan nama folder |
 | Demo/font tidak tampil | Font Google, image/CDN React eksternal, support.js; terpisah dari app utama |

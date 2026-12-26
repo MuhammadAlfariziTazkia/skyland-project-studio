@@ -5,15 +5,18 @@ import { consultStrings } from '../../i18n/consult';
 import { renderMockup } from '../../lib/mockup/render';
 import { THEMES } from '../../lib/mockup/themes';
 import { quote as catalogQuote, quotePriceText, formatPrice, type Promo } from '../../lib/pricing';
-import { FollowupSchema, InterviewSchema, MockupSchema, PlanSchema, ScopeSchema, THEME_IDS, type Choices, type Followup, type Interview, type InterviewQuestion, type Locale, type Mockup, type Plan, type ThemeId } from '../../lib/schemas';
+import { FollowupSchema, InterviewSchema, MockupSchema, PlanSchema, PrdSchema, PRD_FEEDBACK_MAX, ScopeSchema, THEME_IDS, type Choices, type Followup, type Interview, type InterviewQuestion, type Locale, type Mockup, type Plan, type Prd, type ThemeId } from '../../lib/schemas';
 import { defaultSelection, resolveSelection, scopePriceText, scopeQuote, type Scope } from '../../lib/scope';
 import { MockupFrame } from '../consult/MockupFrame';
 import { useMarket } from '../useMarket';
 import { ContactCard, type ContactForm } from './ContactCard';
+import { DirectContact, type DirectContext, type DirectReason } from './DirectContact';
 import { CatalogInvoice, ScopeInvoice } from './Invoice';
+import { PrdCard } from './PrdCard';
 import { QuestionCard } from './QuestionCard';
 import { ThemeCards } from './ThemeCards';
 import { CHAT_STORE } from './store';
+import { markExhausted, nextStartAt, recordStart, startsLeft } from './quota';
 import '../consult/consult.css';
 import './chat.css';
 
@@ -37,8 +40,19 @@ interface State {
   followupDone: boolean;
   answers: Record<string, Answer>;
   editing: string | null;
-  /** null until the visitor answered "anything to add?"; '' means "that's all". */
+  /** The visitor's notes for the breakdown: the PRD revision note once they approve ('' when none). */
   extra: string | null;
+  /** The compact PRD shown after the questions; after a revision, the revised version. */
+  prd: Prd | null;
+  /** The first version, kept (dimmed) once a revision replaced it. */
+  prdPrev: Prd | null;
+  /** The one revision note; null until written. */
+  prdFeedback: string | null;
+  prdApproved: boolean;
+  /** No PRD: it could not be made, or the conversation predates it. The breakdown comes from the answers. */
+  prdSkipped: boolean;
+  /** The composer is open for the revision note. */
+  revising: boolean;
   theme: ThemeId | null;
   scope: Scope | null;
   sig: string;
@@ -51,11 +65,31 @@ interface State {
   contact: ContactForm;
   quoteId: string;
   catalog: CatalogSeed | null;
+  /** The consultation token from the interview; every later AI step sends it (src/lib/quota.ts). */
+  session: string;
+  /** How often the follow-up round was asked; changing a key answer asks it again only once. */
+  followupRuns: number;
+  /** How often a first-version PRD was written (not revisions); answers lock after two. */
+  prdRuns: number;
+  /** The daily AI budget is used up: the conversation goes on without AI. */
+  aiPaused: boolean;
+  /** A hand-over to a person at the end of the conversation (a second "Start over", "change needs", a quota). */
+  direct: DirectReason | null;
+  /** The "still want changes?" hand-over under the revised PRD is open. */
+  prdMore: boolean;
 }
+
+const DIRECT_REASONS: readonly DirectReason[] = ['revise', 'edit', 'restart', 'limit', 'expired', 'paused'];
+/** A quota refusal from the server, as the hand-over it leads to. */
+const quotaReason = (code: string): DirectReason | null =>
+  code === 'consult_limit' ? 'limit' : code === 'session_expired' ? 'expired' : code === 'ai_paused' ? 'paused' : null;
 
 interface Props {
   locale: Locale;
   whatsapp: string;
+  email: string;
+  /** Local test mode only (`npm run dev` with fixtures or a pinned market): no consultation limits. */
+  unlimited?: boolean;
   privacyHref: string;
   turnstileSiteKey: string;
 }
@@ -70,6 +104,12 @@ const initial: State = {
   answers: {},
   editing: null,
   extra: null,
+  prd: null,
+  prdPrev: null,
+  prdFeedback: null,
+  prdApproved: false,
+  prdSkipped: false,
+  revising: false,
   theme: null,
   scope: null,
   sig: '',
@@ -82,6 +122,12 @@ const initial: State = {
   contact: emptyContact,
   quoteId: '',
   catalog: null,
+  session: '',
+  followupRuns: 0,
+  prdRuns: 0,
+  aiPaused: false,
+  direct: null,
+  prdMore: false,
 };
 
 /** Restores a saved conversation, dropping anything that no longer parses rather than crashing the chat. */
@@ -101,6 +147,14 @@ function load(): State | null {
     // A follow-up round that never arrived is asked again rather than skipped.
     if (!s.followup) s.followupDone = false;
     s.scope = ok<Scope>(ScopeSchema, s.scope);
+    s.prd = ok<Prd>(PrdSchema, s.prd);
+    s.prdPrev = s.prd ? ok<Prd>(PrdSchema, s.prdPrev) : null;
+    if (!s.prd) Object.assign(s, { prdFeedback: null, prdApproved: false });
+    // A revision that never came back can be asked again.
+    if (s.prdFeedback !== null && !s.prdPrev && !s.prdApproved) s.prdFeedback = null;
+    // Conversations from before the PRD step keep their breakdown.
+    if (s.scope && !s.prd) s.prdSkipped = true;
+    s.revising = false;
     s.mockup = ok<Mockup>(MockupSchema, s.mockup);
     if (!s.scope) Object.assign(s, { sig: '', selected: [], ordering: false });
     if (s.catalog) {
@@ -109,6 +163,12 @@ function load(): State | null {
       s.catalog = plan && mockup ? { ...s.catalog, plan, mockup } : null;
     }
     if (s.theme && !(THEME_IDS as readonly string[]).includes(s.theme)) s.theme = null;
+    if (typeof s.session !== 'string' || s.session.length > 200) s.session = '';
+    if (!Number.isInteger(s.followupRuns) || s.followupRuns < 0) s.followupRuns = s.followupDone ? 1 : 0;
+    if (!Number.isInteger(s.prdRuns) || s.prdRuns < 0) s.prdRuns = s.prd ? 1 : 0;
+    s.aiPaused = s.aiPaused === true;
+    s.prdMore = s.prdMore === true;
+    if (s.direct && !DIRECT_REASONS.includes(s.direct)) s.direct = null;
     // A brief whose questions never arrived goes back into the composer instead of re-calling the AI unasked.
     if (s.brief && !s.interview && !s.fallback && !s.catalog) return { ...initial, brief: '' };
     // Consent is never restored: a box the system ticks on the visitor's behalf is not consent.
@@ -128,14 +188,15 @@ async function post<T>(url: string, body: unknown, locale: Locale): Promise<T> {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const code = (data as { error?: string }).error ?? '';
-    throw Object.assign(new Error(t.codes[code] ?? t.generic), { code });
+    const { error: code = '', session } = data as { error?: string; session?: string };
+    throw Object.assign(new Error(t.codes[code] ?? t.generic), { code, session });
   }
   return data as T;
 }
+type ErrorWhere = 'interview' | 'prd' | 'revise' | 'scope' | 'mockup' | 'order';
 const codeOf = (e: unknown) => (e as { code?: string })?.code ?? '';
 /** Failures where general questions are better than an error: the AI is down, not the request wrong. */
-const AI_DOWN = ['ai_busy', 'ai_truncated', 'ai_unconfigured', 'ai_refused', 'network', 'server_error'];
+const AI_DOWN = ['ai_busy', 'ai_truncated', 'ai_unconfigured', 'ai_refused', 'ai_paused', 'network', 'server_error'];
 
 function Ai({ children, wide = false }: { children: ComponentChildren; wide?: boolean; key?: string }) {
   return (
@@ -162,6 +223,30 @@ function Me({ children, sub, onChange, change }: { children: ComponentChildren; 
     </div>
   );
 }
+/** Waiting for the PRD: a document taking shape, with an honest estimate instead of fake progress. */
+function PrdWait({ label }: { label: string }) {
+  return (
+    <Ai wide>
+      <div class="prd-wait">
+        <span class="typing" role="status">
+          <span class="dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          {label}
+        </span>
+        <div class="prd-skel" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      </div>
+    </Ai>
+  );
+}
 function Typing({ label }: { label: string }) {
   return (
     <Ai>
@@ -177,19 +262,20 @@ function Typing({ label }: { label: string }) {
   );
 }
 
-export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstileSiteKey }: Props) {
+export default function ChatConsultant({ locale, whatsapp, email, privacyHref, turnstileSiteKey, unlimited = false }: Props) {
   const t = chatStrings[locale];
   const market = useMarket(locale);
   const [s, setS] = useState<State>(initial);
   const [hydrated, setHydrated] = useState(false);
   const [draft, setDraft] = useState('');
-  const [busy, setBusy] = useState<'interview' | 'followup' | 'scope' | 'mockup' | 'order' | null>(null);
-  const [error, setError] = useState<{ where: 'interview' | 'scope' | 'mockup' | 'order'; text: string } | null>(null);
+  const [busy, setBusy] = useState<'interview' | 'followup' | 'prd' | 'revise' | 'scope' | 'mockup' | 'order' | null>(null);
+  const [error, setError] = useState<{ where: ErrorWhere; text: string; code?: string } | null>(null);
   const [note, setNote] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const scopeRun = useRef(0);
+  const prdRun = useRef(0);
   const composer = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const tsRef = useRef<HTMLDivElement>(null);
@@ -248,15 +334,10 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
         const o = a.option === null ? null : q.options[a.option];
         return { question: q.text, answer: o ? `${o.label}${o.hint ? ` (${o.hint})` : ''}${a.auto ? ' [chosen for the client]' : ''}` : a.text };
       });
-  const mode: 'brief' | 'answer' | 'extra' | null = s.catalog
-    ? null
-    : !s.brief
-      ? 'brief'
-      : asked && current
-        ? 'answer'
-        : allAnswered && s.extra === null
-          ? 'extra'
-          : null;
+  // The PRD follows the questions; the breakdown follows the PRD once it is approved (or when there is none).
+  const needPrd = allAnswered && !s.prd && !s.prdSkipped;
+  const prdDone = allAnswered && (s.prdApproved || s.prdSkipped);
+  const mode: 'brief' | 'answer' | 'revise' | null = s.catalog ? null : !s.brief ? 'brief' : asked && current ? 'answer' : s.revising ? 'revise' : null;
 
   const sq = useMemo(
     () => (s.scope ? scopeQuote(s.scope, s.selected, market, locale, { promo: s.promo, brief: s.brief }) : null),
@@ -295,16 +376,30 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
 
   // ---- actions --------------------------------------------------------------------------------------------
   const clearScope = { scope: null, sig: '', selected: [], mockup: null, mockupFor: '', showMockup: false, ordering: false, promo: null };
+  const clearPrd = { prd: null, prdPrev: null, prdFeedback: null, prdApproved: false, prdSkipped: false, revising: false, extra: null };
+
+  /** With the AI paused before this consultation got a token, a later step would only be refused: say so now. */
+  const pausedWithoutSession = (where: ErrorWhere) => {
+    if (!s.aiPaused || s.session) return false;
+    setError({ where, text: consultStrings[locale].errors.codes.ai_paused, code: 'ai_paused' });
+    return true;
+  };
 
   const askInterview = async (brief: string) => {
     setBusy('interview');
     setError(null);
     try {
-      const interview = await post<Interview>('/api/chat', { mode: 'interview', locale, brief, website: honeypot, turnstileToken: turnstileToken || undefined }, locale);
-      set({ interview: InterviewSchema.parse(interview), fallback: false });
+      const res = await post<Interview & { session?: string }>('/api/chat', { mode: 'interview', locale, brief, website: honeypot, turnstileToken: turnstileToken || undefined }, locale);
+      set({ interview: InterviewSchema.parse(res), fallback: false, session: res.session ?? '' });
     } catch (e) {
-      if (AI_DOWN.includes(codeOf(e))) set({ fallback: true });
-      else setError({ where: 'interview', text: (e as Error).message });
+      const code = codeOf(e);
+      // A consultation counted before the AI failed still carries its token, so the general questions can go on.
+      const session = (e as { session?: string }).session ?? '';
+      if (code === 'consult_limit') {
+        markExhausted();
+        set({ direct: 'limit' });
+      } else if (AI_DOWN.includes(code)) set({ fallback: true, session, aiPaused: code === 'ai_paused' });
+      else setError({ where: 'interview', text: (e as Error).message, code });
     } finally {
       setBusy(null);
     }
@@ -312,10 +407,11 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
 
   const fetchFollowup = async () => {
     setBusy('followup');
+    set({ followupRuns: s.followupRuns + 1 });
     try {
       const res = await post<Followup>(
         '/api/chat',
-        { mode: 'followup', locale, brief: s.brief, understanding: s.interview?.understanding ?? '', unknowns: s.interview?.unknowns ?? [], answers: answersForAi(), website: honeypot },
+        { mode: 'followup', locale, brief: s.brief, understanding: s.interview?.understanding ?? '', unknowns: s.interview?.unknowns ?? [], answers: answersForAi(), website: honeypot, session: s.session },
         locale,
       );
       set({ followup: FollowupSchema.parse(res), followupDone: true });
@@ -330,21 +426,56 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
     if (hydrated && !s.catalog && needFollowup && !busy) fetchFollowup();
   }, [hydrated, needFollowup, s.catalog, busy]);
 
+  /** The compact PRD; with `rev`, the one revision of the version the visitor read. */
+  const fetchPrd = async (rev?: { previous: Prd; feedback: string }) => {
+    const run = ++prdRun.current;
+    const where = rev ? 'revise' : 'prd';
+    if (pausedWithoutSession(where)) return;
+    setBusy(where);
+    setError(null);
+    if (!rev) set({ prdRuns: s.prdRuns + 1 });
+    try {
+      const res = await post<{ prd: Prd }>(
+        '/api/chat',
+        { mode: 'prd', locale, brief: s.brief, understanding: s.interview?.understanding ?? '', answers: answersForAi(), previous: rev?.previous ?? null, feedback: rev?.feedback ?? '', website: honeypot, session: s.session },
+        locale,
+      );
+      if (run !== prdRun.current) return;
+      const prd = PrdSchema.parse(res.prd);
+      set(rev ? { prdPrev: rev.previous, prd } : { prd });
+    } catch (e) {
+      if (run === prdRun.current) setError({ where, text: (e as Error).message, code: codeOf(e) });
+    } finally {
+      if (run === prdRun.current) setBusy(null);
+    }
+  };
+  useEffect(() => {
+    if (hydrated && !s.catalog && needPrd && !busy && error?.where !== 'prd') fetchPrd();
+  }, [hydrated, needPrd, s.catalog, busy, error]);
+
+  const approvePrd = () => set({ prdApproved: true, revising: false, extra: s.prdFeedback ?? '' });
+  const skipPrd = () => {
+    prdRun.current++;
+    setError(null);
+    set({ prdSkipped: true, prd: null, prdPrev: null, revising: false, extra: s.prdFeedback ?? '' });
+  };
+
   const fetchScope = async (state: State) => {
     const run = ++scopeRun.current;
+    if (pausedWithoutSession('scope')) return;
     setBusy('scope');
     setError(null);
     try {
       const res = await post<{ scope: Scope; sig: string }>(
         '/api/chat',
-        { mode: 'scope', locale, brief: state.brief, understanding: state.interview?.understanding ?? '', answers: answersForAi(), extra: state.extra ?? '', website: honeypot },
+        { mode: 'scope', locale, brief: state.brief, understanding: state.interview?.understanding ?? '', answers: answersForAi(), extra: state.extra ?? '', prd: state.prdApproved ? state.prd : null, website: honeypot, session: state.session },
         locale,
       );
       if (run !== scopeRun.current) return;
       const scope = ScopeSchema.parse(res.scope);
       set({ scope, sig: res.sig, selected: defaultSelection(scope) });
     } catch (e) {
-      if (run === scopeRun.current) setError({ where: 'scope', text: (e as Error).message });
+      if (run === scopeRun.current) setError({ where: 'scope', text: (e as Error).message, code: codeOf(e) });
     } finally {
       if (run === scopeRun.current) setBusy(null);
     }
@@ -352,23 +483,26 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
 
   // The breakdown is requested as soon as the questions are done, so it is usually ready by the time a style is picked.
   useEffect(() => {
-    if (hydrated && !s.catalog && allAnswered && s.extra !== null && !s.scope && busy !== 'scope' && error?.where !== 'scope') fetchScope(s);
-  }, [hydrated, allAnswered, s.extra, s.scope, s.catalog, busy, error]);
+    if (hydrated && !s.catalog && prdDone && !s.scope && busy !== 'scope' && error?.where !== 'scope') fetchScope(s);
+  }, [hydrated, prdDone, s.scope, s.catalog, busy, error]);
 
   const send = () => {
     const text = draft.trim();
     if (!text || busy) return;
     if (mode === 'brief') {
       if (turnstileSiteKey && !turnstileToken) return;
+      if (!unlimited) recordStart();
       set({ ...initial, brief: text });
       setDraft('');
       askInterview(text);
     } else if (mode === 'answer' && current) {
       set({ answers: { ...s.answers, [current]: { option: null, text } }, editing: null, ...clearScope });
       setDraft('');
-    } else if (mode === 'extra') {
-      set({ extra: text });
+    } else if (mode === 'revise' && s.prd && s.prdFeedback === null) {
+      const previous = s.prd;
+      set({ prdFeedback: text, revising: false });
       setDraft('');
+      fetchPrd({ previous, feedback: text });
     }
   };
   const pick = (qid: string, option: number, auto = false) => set({ answers: { ...s.answers, [qid]: { option, text: '', auto } }, editing: null, ...clearScope });
@@ -376,23 +510,25 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
   const followIds = new Set((s.followup?.questions ?? []).map((q) => q.id));
   const change = (qid: string) => {
     scopeRun.current++;
+    prdRun.current++;
     setError(null);
     const prev = s.answers[qid];
     setOwnSeed(prev && prev.option === null ? prev.text : '');
     const answers = { ...s.answers };
     delete answers[qid];
     // Changing a key answer can change what is still unclear, so the follow-up round is asked again.
-    const reset = !followIds.has(qid) && s.followupDone;
+    const reset = !followIds.has(qid) && s.followupDone && (unlimited || s.followupRuns < 2);
     if (reset) for (const id of followIds) delete answers[id];
-    set({ answers, editing: qid, ...(reset ? { followup: null, followupDone: false } : {}), ...clearScope });
+    set({ answers, editing: qid, ...(reset ? { followup: null, followupDone: false } : {}), ...clearScope, ...clearPrd });
   };
-  const changeExtra = () => {
-    scopeRun.current++;
-    setError(null);
-    setDraft(s.extra ?? '');
-    set({ extra: null, ...clearScope });
-  };
+  // Once the PRD is on screen (it is written while a style is picked), answers are settled: changing one would
+  // write the PRD, the costly step, again. The same after two first versions, so the one revision stays possible.
+  const answersLocked = !unlimited && (s.prdSkipped || !!s.scope || (!!s.prd && !!s.theme) || s.prdRuns >= 2);
   const editAnswers = () => {
+    if (answersLocked) {
+      actedAt.current = Date.now();
+      return set({ direct: 'edit' });
+    }
     const first = visible[0];
     if (first) change(first.id);
   };
@@ -425,7 +561,7 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
     setBusy('mockup');
     setError(null);
     try {
-      const res = await post<{ mockup: Mockup }>('/api/mockup', { locale, scope: s.scope, description: s.brief }, locale);
+      const res = await post<{ mockup: Mockup }>('/api/mockup', { locale, scope: s.scope, description: s.brief, website: honeypot, session: s.session }, locale);
       set({ mockup: MockupSchema.parse(res.mockup), mockupFor: s.sig });
     } catch {
       setError({ where: 'mockup', text: t.mockup.failed });
@@ -463,6 +599,7 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
           brief: s.brief,
           answers: answersForOrder(),
           extra: s.extra ?? '',
+          prd: s.prdApproved ? s.prd : null,
           scope: s.scope,
           sig: s.sig,
           selected: s.selected,
@@ -473,7 +610,7 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
           website: honeypot,
         };
       } else {
-        body = { kind: 'brief', locale, region: market, brief: s.brief, answers: answersForOrder(), extra: s.extra ?? '', theme: themeId, contact, website: honeypot };
+        body = { kind: 'brief', locale, region: market, brief: s.brief, answers: answersForOrder(), extra: s.extra ?? '', prd: s.prdApproved ? s.prd : null, theme: themeId, contact, website: honeypot };
       }
       const res = await post<{ quoteId: string }>('/api/order', body, locale);
       set({ quoteId: res.quoteId });
@@ -485,8 +622,15 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
   };
 
   const restart = () => {
+    // The one "Start over" is used: keep the conversation and hand over to a person instead.
+    if (!unlimited && !s.catalog && startsLeft() === 0) {
+      actedAt.current = Date.now();
+      if (s.direct === 'restart') requestAnimationFrame(scrollToNewest);
+      return set({ direct: 'restart' });
+    }
     if (!confirm(t.restartConfirm)) return;
     scopeRun.current++;
+    prdRun.current++;
     setS(initial);
     setDraft('');
     setError(null);
@@ -494,7 +638,7 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
   };
 
   // ---- keep the newest message in view ---------------------------------------------------------------------
-  const progress = [s.brief, asked, current, s.followupDone, s.extra, s.theme, !!s.scope, s.ordering, s.showMockup, s.quoteId, busy, error?.where].join('|');
+  const progress = [s.brief, asked, current, s.followupDone, !!s.prd, !!s.prdPrev, s.prdApproved, s.prdSkipped, s.revising, s.prdFeedback !== null, s.theme, !!s.scope, s.ordering, s.showMockup, s.quoteId, busy, error?.where, s.direct, s.prdMore].join('|');
   const firstPaint = useRef(true);
   const scrollToNewest = () => {
     const end = endRef.current;
@@ -529,6 +673,11 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
     });
   }, [progress, hydrated]);
 
+  // The revision note is typed in the bottom composer: put the cursor there.
+  useEffect(() => {
+    if (s.revising) requestAnimationFrame(() => composer.current?.focus());
+  }, [s.revising]);
+
   useEffect(() => {
     if (!note) return;
     const id = setTimeout(() => setNote(''), 7000);
@@ -536,16 +685,40 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
   }, [note]);
 
   // ---- render ---------------------------------------------------------------------------------------------
-  const errorBubble = (where: 'interview' | 'scope' | 'mockup' | 'order', actions?: ComponentChildren) =>
-    error?.where === where && (
+  // What the hand-over message carries: the PRD when there is one, else the breakdown, else the brief.
+  const directContext: DirectContext = s.prd
+    ? { title: s.prd.title, oneLiner: s.prd.oneLiner, pages: s.prd.pages.map((p) => p.name), brief: s.brief }
+    : s.scope
+      ? { title: s.scope.title, oneLiner: s.scope.summary, pages: s.scope.pages, brief: s.brief }
+      : { brief: s.brief };
+  const restartDate = () =>
+    new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : locale === 'ja' ? 'ja-JP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(nextStartAt());
+  const direct = (reason: DirectReason) => (
+    <DirectContact t={t} locale={locale} whatsapp={whatsapp} email={email} reason={reason} context={directContext} date={reason === 'restart' ? restartDate() : ''} />
+  );
+  /** `noAi`: the actions that still work when a quota refused the step (they make no AI call). */
+  const errorBubble = (where: ErrorWhere, actions?: ComponentChildren, noAi?: ComponentChildren) => {
+    if (error?.where !== where) return false;
+    const reason = quotaReason(error.code ?? '');
+    if (reason)
+      return (
+        <Ai>
+          {direct(reason)}
+          {noAi && <div class="err-actions">{noAi}</div>}
+        </Ai>
+      );
+    return (
       <Ai>
         <p role="alert">{error.text}</p>
         {actions && <div class="err-actions">{actions}</div>}
       </Ai>
     );
+  };
 
   const total = s.catalog && cq ? quotePriceText(cq) : sq ? scopePriceText(sq) : '';
   const transcript: ComponentChildren[] = [];
+  // A device out of consultations is told so before it types a brief the server would refuse.
+  const outOfStarts = hydrated && !unlimited && !s.brief && !s.catalog && startsLeft() === 0;
 
   if (s.catalog) {
     transcript.push(<Me>{t.concept.said(s.catalog.name)}</Me>);
@@ -577,7 +750,7 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
         <p>{t.welcome}</p>
       </Ai>,
     );
-    if (!s.brief)
+    if (!s.brief && !outOfStarts)
       transcript.push(
         <div>
           <p class="examples-label">{t.examplesLabel}</p>
@@ -638,7 +811,7 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
           <Ai>
             <p>{q.text}</p>
           </Ai>,
-          <Me sub={a.auto ? t.chosenForYou(answerText(q, a)) : undefined} onChange={busy ? undefined : () => change(q.id)} change={t.change}>
+          <Me sub={a.auto ? t.chosenForYou(answerText(q, a)) : undefined} onChange={busy || answersLocked ? undefined : () => change(q.id)} change={t.change}>
             {a.auto ? t.chooseForMe : answerText(q, a)}
           </Me>,
         );
@@ -648,32 +821,119 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
     if (busy === 'followup') transcript.push(<Typing label={t.followupThinking} />);
 
     if (allAnswered) {
+      // The style is picked while the PRD is being written (it takes up to a minute), so the wait is never idle.
       transcript.push(
-        <Ai>
-          <p>{t.extraAsk}</p>
-          {s.extra === null && (
-            <div class="chips" style={{ marginTop: '10px' }}>
-              <button type="button" class="chip-btn sel" onClick={() => set({ extra: '' })}>
-                ✓ {t.enough}
-              </button>
-            </div>
-          )}
+        <Ai wide>
+          <p style={{ marginBottom: '12px' }}>{t.themeAsk}</p>
+          <ThemeCards t={t} locale={locale} recommended={s.interview?.styles ?? []} value={s.theme} onPick={(theme) => set({ theme })} />
+          <p class="fine">{t.themeNote}</p>
         </Ai>,
       );
-      if (s.extra !== null) {
+      if (s.theme) transcript.push(<Me>{t.themePicked(THEMES[s.theme].name[locale])}</Me>);
+    }
+    // The compact PRD, once a style is picked: read it, then approve it or ask for one change.
+    if (allAnswered && s.theme) {
+      if (busy === 'prd') transcript.push(<PrdWait label={t.prd.thinking} />);
+      transcript.push(
+        errorBubble(
+          'prd',
+          <>
+            <button type="button" class="btn btn-ghost btn-sm" onClick={() => fetchPrd()}>
+              {t.error.retry}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onClick={skipPrd}>
+              {t.prd.skip}
+            </button>
+          </>,
+          <button type="button" class="btn btn-ghost btn-sm" onClick={skipPrd}>
+            {t.prd.skip}
+          </button>,
+        ),
+      );
+      if (s.prd) {
+        const reviewing = !s.prdApproved && !busy;
         transcript.push(
-          <Me onChange={busy ? undefined : changeExtra} change={t.change}>
-            {s.extra || t.enoughSaid}
-          </Me>,
-        );
-        transcript.push(
-          <Ai wide>
-            <p style={{ marginBottom: '12px' }}>{t.themeAsk}</p>
-            <ThemeCards t={t} locale={locale} recommended={s.interview?.styles ?? []} value={s.theme} onPick={(theme) => set({ theme })} />
-            <p class="fine">{t.themeNote}</p>
+          <Ai>
+            <p>{t.prd.intro}</p>
+          </Ai>,
+          <Ai wide key="prd-1">
+            <PrdCard t={t} prd={s.prdPrev ?? s.prd} superseded={!!s.prdPrev}>
+              {reviewing && !s.prdPrev && s.prdFeedback === null && !s.revising && (
+                <div class="prd-actions">
+                  <div class="prd-btns">
+                    <button type="button" class="btn btn-primary btn-sm" data-prd-approve onClick={approvePrd}>
+                      ✓ {t.prd.approve}
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-prd-revise onClick={() => set({ revising: true })}>
+                      ✎ {t.prd.revise}
+                    </button>
+                  </div>
+                  <p class="fine">{t.prd.reviseNote}</p>
+                </div>
+              )}
+            </PrdCard>
           </Ai>,
         );
-        if (s.theme) transcript.push(<Me>{t.themePicked(THEMES[s.theme].name[locale])}</Me>);
+        if (s.revising || s.prdFeedback !== null)
+          transcript.push(
+            <Ai>
+              <p>{t.prd.reviseAsk}</p>
+            </Ai>,
+          );
+        if (s.prdFeedback !== null) transcript.push(<Me>{s.prdFeedback}</Me>);
+        if (busy === 'revise') transcript.push(<PrdWait label={t.prd.revising} />);
+        transcript.push(
+          errorBubble(
+            'revise',
+            <>
+              <button type="button" class="btn btn-ghost btn-sm" onClick={() => s.prd && fetchPrd({ previous: s.prd, feedback: s.prdFeedback ?? '' })}>
+                {t.error.retry}
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" onClick={() => { setError(null); approvePrd(); }}>
+                {t.prd.approveFinal}
+              </button>
+            </>,
+            <button type="button" class="btn btn-ghost btn-sm" onClick={() => { setError(null); approvePrd(); }}>
+              {t.prd.approveFinal}
+            </button>,
+          ),
+        );
+        if (s.prdPrev)
+          transcript.push(
+            <Ai>
+              <p>{t.prd.introRevised}</p>
+            </Ai>,
+            <Ai wide key="prd-2">
+              <PrdCard t={t} prd={s.prd} revised>
+                {reviewing && (
+                  <div class="prd-actions">
+                    <div class="prd-btns">
+                      <button type="button" class="btn btn-primary btn-sm" data-prd-approve onClick={approvePrd}>
+                        ✓ {t.prd.approveFinal}
+                      </button>
+                    </div>
+                    <p class="fine">{t.prd.finalNote}</p>
+                    {/* No second AI revision: further changes go to a person, with the plan pre-filled. */}
+                    <div class="prd-more">
+                      {s.prdMore ? (
+                        direct('revise')
+                      ) : (
+                        <p>
+                          {t.limits.more}{' '}
+                          <button type="button" class="link" data-prd-more onClick={() => set({ prdMore: true })}>
+                            {t.limits.moreLink} →
+                          </button>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </PrdCard>
+            </Ai>,
+          );
+        if (s.prdApproved) transcript.push(<Me>{t.prd.approved}</Me>);
+      }
+      if (prdDone) {
         if (s.theme && busy === 'scope') transcript.push(<Typing label={t.building} />);
         if (s.theme || error?.where === 'scope')
           transcript.push(
@@ -687,13 +947,16 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
                   {t.error.briefOnly}
                 </button>
               </>,
+              <button type="button" class="btn btn-ghost btn-sm" onClick={() => { setError(null); set({ ordering: true, theme: s.theme ?? 'minimal' }); }}>
+                {t.error.briefOnly}
+              </button>,
             ),
           );
-        if (error?.where === 'scope') transcript.push(<Ai><p>{t.error.scopeFailed}</p></Ai>);
+        if (error?.where === 'scope' && !quotaReason(error.code ?? '')) transcript.push(<Ai><p>{t.error.scopeFailed}</p></Ai>);
         if (s.theme && s.scope && sq)
           transcript.push(
             <Ai>
-              <p>{t.invoiceIntro}</p>
+              <p>{s.prdApproved ? t.prd.invoiceIntro : t.invoiceIntro}</p>
             </Ai>,
             <Ai wide>
               <ScopeInvoice
@@ -796,25 +1059,30 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
                 {t.done.wa}
               </a>
             )}
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              onClick={() => {
-                setS(initial);
-                setDraft('');
-              }}
-            >
-              {t.done.again}
-            </button>
+            {(unlimited || startsLeft() > 0) && (
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setS(initial);
+                  setDraft('');
+                }}
+              >
+                {t.done.again}
+              </button>
+            )}
           </div>
         </div>
       </Ai>,
     );
 
+  if (outOfStarts) transcript.push(<Ai>{direct('restart')}</Ai>);
+  else if (s.direct) transcript.push(<Ai key={`direct-${s.direct}`}>{direct(s.direct)}</Ai>);
+
   // Answers to a question are typed in the question card itself, so the bottom composer is only for the brief
   // and for "anything to add?".
-  const composerMode = mode === 'answer' ? null : mode;
-  const placeholder = mode === 'brief' ? t.placeholder.brief : t.placeholder.extra;
+  const composerMode = mode === 'answer' || outOfStarts ? null : mode;
+  const placeholder = mode === 'brief' ? t.placeholder.brief : t.prd.revisePlaceholder;
   const markActed = () => (actedAt.current = Date.now());
   return (
     <div class="cs chat">
@@ -859,7 +1127,7 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
               <textarea
                 ref={composer}
                 rows={1}
-                maxLength={composerMode === 'brief' ? 1500 : 400}
+                maxLength={composerMode === 'brief' ? 1500 : PRD_FEEDBACK_MAX}
                 placeholder={placeholder}
                 aria-label={placeholder}
                 value={draft}
@@ -882,6 +1150,13 @@ export default function ChatConsultant({ locale, whatsapp, privacyHref, turnstil
               </button>
             </div>
             {mode === 'brief' && <p class="fine">{t.privacy}</p>}
+            {mode === 'revise' && (
+              <div class="composer-cancel">
+                <button type="button" class="link" onClick={() => set({ revising: false })}>
+                  {t.prd.cancel}
+                </button>
+              </div>
+            )}
             {mode === 'brief' && turnstileSiteKey && <div ref={tsRef} class="ts" />}
           </form>
         )}

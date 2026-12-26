@@ -25,7 +25,7 @@ if (reduce || !('IntersectionObserver' in window)) {
 }
 
 // Hero entrance
-if (!reduce) {
+if (!reduce && document.documentElement.dataset.theme !== 'xp') {
   const ease = 'cubic-bezier(.2,.7,.2,1)';
   document.querySelectorAll<HTMLElement>('[data-anim]').forEach((el, i) =>
     el.animate([{ opacity: 0, transform: 'translateY(24px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 1000, delay: 80 + i * 110, easing: ease, fill: 'backwards' }),

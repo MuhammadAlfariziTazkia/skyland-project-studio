@@ -16,6 +16,8 @@ const t = getDict(locale);
 const site = (Astro.site?.toString() ?? '').replace(/\/$/, '');
 const copy = chatStrings[locale];
 const fixture = import.meta.env.DEV && process.env.SKYLAND_FIXTURES === '1';
+// Local test mode (same rule as unlimited() in src/lib/quota.ts): no consultation limits. Never true in a build.
+const unlimited = import.meta.env.DEV && (fixture || !!String(import.meta.env.PUBLIC_TEST_MARKET ?? '').trim());
 const jsonLd = [
   organizationLd(site, locale),
   breadcrumbLd([
@@ -32,7 +34,7 @@ const jsonLd = [
         <h1>{copy.heading}</h1>
         <p class="lead">{copy.lead}</p>
       </header>
-      <ChatConsultant client:load locale={locale} whatsapp={SITE.whatsapp} privacyHref={ROUTES.privacy[locale]} turnstileSiteKey={fixture ? '' : SITE.turnstileSiteKey} />
+      <ChatConsultant client:load locale={locale} whatsapp={SITE.whatsapp} email={SITE.email} unlimited={unlimited} privacyHref={ROUTES.privacy[locale]} turnstileSiteKey={fixture ? '' : SITE.turnstileSiteKey} />
     </div>
   </main>
   <Footer locale={locale} />

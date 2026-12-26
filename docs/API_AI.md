@@ -7,18 +7,22 @@ no-store`. Tidak ada autentikasi/session server, endpoint GET untuk quote, atau
 API version prefix. Definisi lengkap field ada di `src/lib/schemas.ts`; contoh
 berikut hanya membentuk kontrak dan tidak menggantikan schema.
 
-`readJson()` membaca body sebagai text, membatasi panjang 64 × 1.024 karakter,
-dan memparse JSON. Bila Origin dan Host tersedia, host Origin harus sama.
-Tidak ada kewajiban Origin, pemeriksaan Content-Type, atau auth token.
+`readJson()` menolak `content-length` yang jelas terlalu besar sebelum membaca,
+membaca body sebagai text, membatasi panjang 64 × 1.024 karakter, dan memparse
+JSON. Bila Origin dan Host tersedia, host Origin harus sama. Endpoint AI
+(`/api/chat`, `/api/mockup`) di production juga **mewajibkan** header Origin
+(`requireOrigin`). Tidak ada auth akun; langkah AI setelah interview memakai
+token konsultasi `session` (lihat [Kuota AI](#kuota-ai-pencegahan-abuse)).
 
 ## Endpoint
 
 | Endpoint | Request inti | Response sukses | Guard khusus |
 | --- | --- | --- | --- |
-| `/api/chat` interview | mode=interview, locale, brief | `Interview` (`understanding`, `projectName`, `styles`, `unknowns`, `questions`) | ai rate bucket, honeypot, Turnstile bila dikonfigurasi |
-| `/api/chat` followup | mode=followup, locale, brief, understanding, unknowns, answers | `Followup` (`stillOpen`, `questions` 0–3) | ai rate bucket, honeypot |
-| `/api/chat` scope | mode=scope, locale, brief, understanding, answers, extra | `{scope, sig}`; scope berisi `items` (dengan `qty`) dan `services` | ai rate bucket, honeypot |
-| `/api/mockup` | locale, theme, description, `scope` **atau** `plan` | `{mockup}` | ai rate bucket |
+| `/api/chat` interview | mode=interview, locale, brief | `Interview` (`understanding`, `projectName`, `styles`, `unknowns`, `questions`) + `session` | ai rate bucket, honeypot, Turnstile bila dikonfigurasi, kuota perangkat/IP, budget |
+| `/api/chat` followup | mode=followup, locale, brief, understanding, unknowns, answers, `session` | `Followup` (`stillOpen`, `questions` 0–3) | ai rate bucket, honeypot, session, kuota langkah, budget |
+| `/api/chat` prd | mode=prd, locale, brief, understanding, answers, `previous` (PRD v1, opsional), `feedback` ≤600, `session` | `{prd}` (`Prd`: facts, title, oneLiner, audience, mainAction, pages, visitorCan, ownerCan, content, notIncluded, assumptions, changes) | ai rate bucket, honeypot, session, kuota langkah (+ revisi), budget |
+| `/api/chat` scope | mode=scope, locale, brief, understanding, answers, extra, `prd` (PRD yang disetujui, opsional), `session` | `{scope, sig}`; scope berisi `items` (dengan `qty`) dan `services` | ai rate bucket, honeypot, session, kuota langkah, budget |
+| `/api/mockup` | locale, theme, description, `scope` **atau** `plan`, `session` | `{mockup}` | ai rate bucket, honeypot, session, kuota langkah, budget |
 | `/api/promo` | code | `{ok:true,code,percent}` atau `{ok:false}` | promo rate bucket |
 | `/api/order` | `kind` = `scope` / `plan` / `brief` (lihat di bawah) | `{ok:true,quoteId,total,currency,status}` | order rate bucket, honeypot, consent |
 
@@ -104,13 +108,51 @@ state lokal, renderer, email, dan test secara bersamaan.
 Zod memastikan shape dan beberapa enum, belum memastikan relasi bisnis seperti
 cakupan flow, kelengkapan screen setelah fitur ditambah, atau uniqueness type.
 
+## Kuota AI (pencegahan abuse)
+
+Tujuannya agar request langsung ke API atau localStorage yang dihapus tidak bisa
+membengkakkan tagihan OpenAI. Kebijakan ada di `src/lib/limits.ts` (isomorphic),
+penegakan di `src/lib/quota.ts` (server-only), dan counter di Durable Object
+`QuotaCounter` (`src/lib/quota-do.ts`, binding `QUOTA`). `astro dev`/vitest memakai
+store memory dengan kontrak yang sama.
+
+| Lapisan | Batas | Kode bila lewat |
+| --- | --- | --- |
+| Burst per IP (hash HMAC) | 12 AI call / 10 menit, semua langkah | 429 `rate_limited` |
+| Konsultasi per perangkat (cookie `sky_d`, HttpOnly, path `/api/`, HMAC) | 2 / 3 hari (awal + 1× mulai ulang) | 429 `consult_limit` |
+| Konsultasi per IP | 6 / hari (longgar karena CGNAT) | 429 `consult_limit` |
+| Per konsultasi (`session`) | followup 2, prd 3 (revisi dengan `previous` ≤2), scope 2, mockup 2 | 429 `consult_limit` |
+| Token konsultasi | `sid.exp.hmac`, TTL 3 hari, label `consult-session` dengan `QUOTE_SECRET` | 401 `session_expired` |
+| Budget harian situs (UTC) | `AI_DAILY_BUDGET_USD`, default $3; `0` = AI mati | 503 `ai_paused` |
+
+Interview memulai konsultasi: Turnstile → cookie perangkat → budget → kuota
+perangkat/IP → token. Bila AI gagal setelah token terbit, body error tetap membawa
+`session`, sehingga pertanyaan fallback bisa lanjut ke PRD. Langkah lain:
+`quota.session(token)` → `spend(sid, langkah)` → budget → AI. Biaya dihitung dari
+`usage` setiap respons OpenAI (`src/lib/ai-cost.ts`, harga per 1 juta token, model
+tak dikenal dihargai seperti flagship) lalu ditambahkan ke counter hari itu.
+`safety_identifier` = hash sid dikirim ke OpenAI.
+
+Test mode lokal (`npm run dev` dengan `SKYLAND_FIXTURES=1` atau `PUBLIC_TEST_MARKET`
+terisi) melewati semua kuota dan token. Build production tidak pernah melewatinya.
+
+Di browser, `src/components/chat/quota.ts` (`localStorage['skyland-chat-quota-v1']`,
+tidak dihapus oleh mulai ulang) menjelaskan batas lebih dulu: confirm mulai ulang
+menyebut "hanya 1×"; mulai ulang kedua tidak menghapus percakapan dan menampilkan
+`DirectContact` (WhatsApp/email terisi gambaran website); jawaban terkunci setelah PRD
+tampil (atau setelah 2 PRD versi pertama); "ubah kebutuhan" di invoice dan "masih ada
+yang mau diubah?" di bawah PRD v2 mengarah ke kontak langsung. Kode kuota dari server
+mengganti tombol "Coba lagi" dengan kontak langsung + aksi tanpa AI (lewati PRD,
+setujui PRD, kirim cerita saja).
+
 ## Guard dan error
 
-Bucket memory menggunakan window **satu jam**, dihitung per key/IP instance:
+Bucket memory menggunakan window **satu jam**, dihitung per key/IP instance.
+Ini lapisan murah tambahan; kuota yang reliable adalah Durable Object di atas:
 
 | Key | Limit | Dipakai |
 | --- | ---: | --- |
-| ai:IP | 16 | chat interview/followup/scope dan mockup |
+| ai:IP | 16 | chat interview/followup/prd/scope dan mockup |
 | order:IP | 5 | order |
 | promo:IP | 20 | lookup promo |
 
@@ -125,8 +167,11 @@ x-forwarded-for pertama, lalu x-real-ip, lalu local; proxy/deployment harus meny
 | 400 | JSON invalid, Zod, Turnstile gagal/missing | `{error}`; Zod menambah `issues` |
 | 403 | Host Origin berbeda | `{error:"Forbidden"}` |
 | 413 | Text body melewati batas | `{error:"Request too large"}` |
+| 401 | Token konsultasi hilang/invalid/kadaluarsa | `{error:"session_expired"}` |
 | 422 | Refusal model | Pesan rephrase brief |
-| 429 | Memory rate limit | Pesan coba lagi nanti |
+| 429 | Memory rate limit / burst Durable Object | `{error:"rate_limited"}` |
+| 429 | Kuota perangkat/IP/langkah habis | `{error:"consult_limit"}` |
+| 503 | Budget harian AI tercapai | `{error:"ai_paused"}` |
 | 502 | Upstream OpenAI non-OK atau output terpotong/kosong | Pesan AI busy/cut off |
 | 503 | OpenAI belum dikonfigurasi di mode non-fixture | Pesan konfigurasi belum tersedia |
 | 500 | Error lain | Generic error; detail dicatat ke console server |
@@ -148,7 +193,8 @@ Zod mengubah/menormalisasi hasil sebelum dikirim ke browser.
 | --- | --- | ---: | --- | ---: |
 | Interview (freelancer) | INTERVIEW_JSON_SCHEMA | 4.000 | deep (OPENAI_REASONING_EFFORT atau low) | 30 detik |
 | Ronde lanjutan (freelancer) | FOLLOWUP_JSON_SCHEMA | 3.000 | deep | 25 detik |
-| Scope (product manager) | SCOPE_JSON_SCHEMA | 6.000 | deep | 55 detik |
+| PRD ringkas (product manager) | PRD_JSON_SCHEMA | 9.000 | `OPENAI_PM_EFFORT` atau medium, model `OPENAI_PM_MODEL` atau `gpt-5.4` | 120 detik |
+| Scope (pemecah invoice) | SCOPE_JSON_SCHEMA | 6.000 | deep | 55 detik |
 | Mockup | MOCKUP_JSON_SCHEMA | 3.000 | light | 55 detik |
 
 Default OPENAI_MODEL adalah `gpt-5.4-mini` (`gpt-5-mini` sudah dipensiunkan OpenAI). Regex `^(gpt-5|o\d)` menentukan apakah
@@ -198,6 +244,31 @@ Bila interview gagal karena AI (`ai_busy`, `ai_truncated`, `ai_unconfigured`,
 `ai_refused`, jaringan, server), chat memakai `fallbackQuestions` statis dari
 `src/i18n/chat.ts` (tujuan, cara menerima pesanan/booking, siapa yang mengubah
 daftar, jumlah bahasa).
+
+### PRD ringkas: persona product manager
+
+`prdFor()` + `prdSystem(locale)` berjalan setelah semua pertanyaan terjawab dan
+menggantikan langkah lama "Ada yang mau ditambahkan?". Model terpisah dari
+`OPENAI_MODEL` (default `gpt-5.4`, effort medium; uji nyata 29–69 detik, ±$0,04–0,08
+per PRD). Pemilihan gaya ditampilkan selama PRD disusun untuk menutupi latensi.
+
+Bukti lebih dulu: input diberi nomor sumber (0 = brief, 1..n = jawaban, n+1 =
+catatan revisi). Model menulis `facts` (tidak ditampilkan) lalu tiap poin
+mengutip `refs` + `basis` (`client` / `standard` / `assumed`). `normalizePrd()`
+di `src/lib/prd.ts` membuang ref di luar rentang, menurunkan `client` tanpa ref
+menjadi `assumed`, dan hanya mengizinkan `standard` untuk halaman serta aksi
+pengunjung. Item `assumed` (maks ±4) tampil dengan chip "asumsi". Prompt memakai
+`BUILDABLE` dan NOT OFFERED: integrasi sistem, lisensi/regulasi, dan katalog
+yang tidak ditawarkan masuk `notIncluded` dengan alternatif realistis. Tanpa
+harga, jam, atau tenggat.
+
+Revisi hanya sekali: input `previous` + `feedback`; model menerapkan catatan
+saja dan mengisi `changes`. PRD yang disetujui dikirim ke mode scope sebagai
+`<approved_prd>` (`prdText()`); scope tidak boleh menambah kemampuan di luar PRD
+selain ≤3 ekstra tidak direkomendasikan. PRD ikut di order (`prd` opsional di
+`ScopeOrderSchema`/`BriefOrderSchema`) dan dirender di email pemilik (dengan
+tag asumsi/sumber) serta klien. PRD tidak masuk tanda tangan scope dan tidak
+menentukan harga.
 
 ### Scope: persona product manager
 

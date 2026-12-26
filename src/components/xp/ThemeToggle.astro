@@ -1,6 +1,6 @@
 ---
-// The Light ↔ Experimental switch. `header` sits in the site header (label + track on desktop, the track alone
-// on phones) and carries the one-time invitation and the "switch back here" hint; `row` is the full-width line in
+// The Light ↔ Experimental switch. `header` sits in the site header as the bare track (its name is screen-reader
+// only) and carries the one-time floating "Try Experimental mode!" tip and the "switch back here" hint; `row` is the full-width line in
 // the mobile menu. Every switch has data-xp-toggle, and src/scripts/theme.ts keeps them all in step.
 import { xpStrings } from '../../i18n/xp';
 import type { Locale } from '../../lib/schemas';
@@ -26,22 +26,18 @@ const track = (id: string) => (
 ) : (
   <div class="xp-tg-wrap" data-xp-wrap data-invite={invite ? '1' : undefined}>
     <button type="button" class="xp-tg" role="switch" aria-checked="false" aria-labelledby="xp-tg-label" data-xp-toggle data-to-xp={s.toXp} data-to-light={s.toLight}>
-      <span class="xp-lbl" id="xp-tg-label">{s.label}</span>
+      <span class="sr-only" id="xp-tg-label">{s.label}</span>
       <Fragment set:html={track('xp-pm-tg')} />
     </button>
     {invite && (
-      <div class="xp-pop xp-invite" role="dialog" aria-modal="false" aria-labelledby="xp-invite-title" hidden data-xp-invite>
+      <div class="xp-pop xp-tip" hidden data-xp-invite>
         <span class="xp-arrow" aria-hidden="true"></span>
-        <div class="xp-inv-art" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="xp-inv-txt">
-          <span class="xp-kicker">{s.invite.kicker}</span>
-          <b id="xp-invite-title">{s.invite.title}</b>
-          <p>{s.invite.body}</p>
-        </div>
-        <div class="xp-inv-act">
-          <button type="button" class="btn btn-primary btn-sm" data-xp-accept>{s.invite.accept}</button>
-          <button type="button" class="xp-later" data-xp-later>{s.invite.later}</button>
-        </div>
+        <button type="button" class="xp-tip-go" data-xp-accept>
+          <span class="xp-spark" aria-hidden="true">✦</span>{s.invite.tip}
+        </button>
+        <button type="button" class="xp-tip-x" aria-label={s.invite.close} data-xp-later>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
       </div>
     )}
     <p class="xp-pop xp-hint" hidden data-xp-hint><span class="xp-arrow" aria-hidden="true"></span>{s.hint}</p>

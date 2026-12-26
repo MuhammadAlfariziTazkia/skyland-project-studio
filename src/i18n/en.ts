@@ -177,7 +177,6 @@ const en = {
     conceptsNext: 'Next concept',
     demo: 'Explore live demo',
     details: 'See details & price',
-    hoverHint: 'Hover to scroll',
     tapHint: 'Tap to open the live demo',
     concepts: [
       {

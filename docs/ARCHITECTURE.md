@@ -189,15 +189,30 @@ di `themes.ts`, HTML lengkap dari `render.ts`, dan iframe `srcDoc` sandbox tanpa
 izin script. Lebar viewport preview: 1.280 desktop / 390 mobile, diskalakan
 melalui ResizeObserver.
 
-**Experimental mode** ([D-31](DECISIONS.md#d-31--experimental-mode-tampilan-kedua-bukan-dark-mode))
-adalah tampilan kedua di atas UI yang sama. Inline script di `<head>` `Base.astro`
-memasang `html[data-theme='xp']` dari `localStorage['skyland-theme']` sebelum
-paint. `src/styles/experimental.css` memetakan ulang token dan menimpa permukaan
-hardcoded di bawah prefix `html[data-theme='xp']:not(#_)`. `ThemeToggle.astro`
-(header + baris menu mobile) memuat `src/scripts/theme.ts` (switch, View
-Transition, ajakan sekali tampil, `skyland-xp-invite`/`skyland-xp-hint`), yang
-meng-import `xp-fx.ts` (panggung hero, tilt, spotlight) dan `xp-horizon.ts`
-(WebGL) hanya saat mode aktif. Preview website sengaja tetap memakai token Light.
+**Experimental mode** ([D-35](DECISIONS.md#d-35--meja-kerja-developer)) memakai
+konten Astro yang sama dengan layout tersendiri. Script inline di head
+`Base.astro` membaca `skyland-theme` sebelum paint. `theme.ts` menangani switch,
+View Transition, ajakan sekali tampil, sinkronisasi antartab, dan posisi baca.
+Event `skyland-theme-change` menyinkronkan galeri saat berganti mode. `experimental.css` berada di bawah `html[data-theme='xp']:not(#_)` agar
+menang terhadap scoped CSS. Preview tetap memakai token Light.
+
+Di beranda Experimental, `studio.css` mengatur hero dan `xp-fx.ts` memetakan
+scroll native ke posisi pengamat. Modul dinamis `xp-studio.ts` membangun
+meja kerja developer dengan Three.js. Tekstur kayu, keycap dan editor dilukis
+lokal di `studio-textures.ts`. Shader menggeser tampilan monitor dari kode ke
+website sesuai bahasa. Transisi berakhir di gambar HTML dari `XpStage.astro`.
+Portofolio memakai animasi CSS pada perangkat. Navigasi dan teks tetap HTML.
+
+Poster WebP tersedia saat modul gagal, WebGL2 tidak ada, penghemat data aktif
+atau perangkat sentuh melaporkan maksimal empat inti CPU. Reduced motion
+meniadakan jarak scroll ekstra. Renderer berhenti saat tidak perlu menggambar
+dan melepas sumber daya saat kembali ke Light. Chat tidak memuat renderer.
+
+Kedua mode memakai `preview-cycle.ts` untuk mengatur timer layanan dan simulasi
+konsultasi. IntersectionObserver memantau pratinjau, bukan seluruh section.
+Pilihan manual dan fokus keyboard pada pilihan menghentikan putaran sampai
+tombol putar ditekan. Pengaturan reduced motion menonaktifkan putaran dan
+efek mengetik. FAQ memakai satu nama grup untuk semua elemen details.
 
 Font website utama self-hosted melalui Fontsource. HTML mockup dan demo konsep
 meminta font Google secara eksternal; mockup tidak sepenuhnya offline walau
@@ -230,7 +245,9 @@ Transitions/router client yang diaktifkan dalam layout.
 
 Persistensi konsultasi ada di browser; order sukses hidup di inbox pemilik,
 dengan JSON lampiran sebagai data lengkap. Rate-limit map hanya hidup di memory
-fungsi. QUOTE_SECRET menghasilkan reference HMAC pendek dan menandatangani scope chat
+fungsi. Kuota AI (token konsultasi, batas per langkah/perangkat/IP, budget harian)
+disimpan di Durable Object `QuotaCounter` (D-37): hanya counter berumur ≤3 hari,
+tanpa data klien. QUOTE_SECRET menghasilkan reference HMAC pendek dan menandatangani scope chat
 (`signScope`/`verifyScope`) agar server bisa mempercayai ukuran fitur tanpa
 database; itu bukan record quote yang dapat dicari ulang.
 

@@ -3,17 +3,19 @@
 import type { Locale } from '../lib/schemas';
 
 export interface XpStrings {
-  /** Visible label beside the switch on desktop, and the switch's accessible name everywhere. */
+  /** The switch's accessible name (screen-reader only; the header shows the track alone). */
   label: string;
   /** Row label in the mobile menu. */
   row: string;
   /** Accessible names for the icon-only button, describing what a press does. */
   toXp: string;
   toLight: string;
-  invite: { kicker: string; title: string; body: string; accept: string; later: string };
+  /** One-time floating tip beside the header switch: pressing the text switches, the × dismisses. */
+  invite: { tip: string; close: string };
   /** Shown once after the first switch, so nobody wonders how to get back. */
   hint: string;
-  /** Labels on the exploded hero layers, back to front. */
+  /** Accessible scene description and three positions on the project timeline. */
+  scene: string;
   layers: [string, string, string];
 }
 
@@ -22,15 +24,10 @@ const en: XpStrings = {
   row: 'Experimental mode',
   toXp: 'Switch to Experimental mode',
   toLight: 'Switch back to Light mode',
-  invite: {
-    kicker: 'New',
-    title: 'Experimental mode',
-    body: 'See this site in 3D, after dark.',
-    accept: 'Try it',
-    later: 'Not now',
-  },
+  invite: { tip: 'Try Experimental mode!', close: 'Close' },
   hint: 'Experimental mode is on. Switch back to Light anytime, right here.',
-  layers: ['Wireframe', 'Design', 'Live'],
+  scene: 'A developer’s desk with a PC and mechanical keyboard. The screen changes from code to a live website.',
+  layers: ['Code', 'Design', 'Live'],
 };
 
 const id: XpStrings = {
@@ -38,15 +35,10 @@ const id: XpStrings = {
   row: 'Mode eksperimental',
   toXp: 'Beralih ke mode eksperimental',
   toLight: 'Kembali ke mode Light',
-  invite: {
-    kicker: 'Baru',
-    title: 'Mode eksperimental',
-    body: 'Lihat situs ini dalam 3D, versi gelapnya.',
-    accept: 'Coba',
-    later: 'Nanti saja',
-  },
+  invite: { tip: 'Coba mode Eksperimental!', close: 'Tutup' },
   hint: 'Mode eksperimental aktif. Kembali ke Light kapan saja di sini.',
-  layers: ['Wireframe', 'Desain', 'Live'],
+  scene: 'Meja kerja developer dengan PC dan keyboard mekanis. Tampilan monitor berubah dari kode ke hasil website.',
+  layers: ['Kode', 'Desain', 'Live'],
 };
 
 const ja: XpStrings = {
@@ -54,15 +46,10 @@ const ja: XpStrings = {
   row: '実験モード',
   toXp: '実験モードに切り替える',
   toLight: 'ライトモードに戻す',
-  invite: {
-    kicker: 'NEW',
-    title: '実験モード',
-    body: 'このサイトを3Dで。夜のもうひとつの姿です。',
-    accept: '試してみる',
-    later: 'あとで',
-  },
+  invite: { tip: '実験モードを試してみて！', close: '閉じる' },
   hint: '実験モードがオンです。ここからいつでもライトに戻せます。',
-  layers: ['ワイヤー', 'デザイン', '公開'],
+  scene: '開発者のデスクにパソコンとメカニカルキーボード。画面がコードから完成したサイトに切り替わります。',
+  layers: ['コード', 'デザイン', '公開'],
 };
 
 export const xpStrings: Record<Locale, XpStrings> = { en, id, ja };

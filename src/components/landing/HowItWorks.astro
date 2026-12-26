@@ -1,4 +1,5 @@
 ---
+import Playback from './Playback.astro';
 import ScaledFrame from '../ScaledFrame.astro';
 import { getDict } from '../../i18n';
 import { ROUTES } from '../../i18n/routes';
@@ -43,17 +44,18 @@ const prices=labels(r=>formatPrice(demoPrice(r),r));
       </div>
     </div>
 
-    <div class="panel-wrap" data-reveal aria-hidden="true">
+    <div class="panel-wrap" data-reveal>
       <div class="panel-head">
         <span class="av">✦</span><b>{t.how.consultant}</b>
         <span class="count" data-how-count data-tpl={t.how.stepOf(0).replace('0', '#')}>{t.how.stepOf(1)}</span>
+        <Playback locale={locale} label={t.how.eyebrow} />
       </div>
-      <div class="panel">
+      <div class="panel" aria-hidden="true">
         <div class="view" data-how-view="0">
           <div class="stack"><b class="vt">{d.describeTitle}</b><span class="vs">{d.describeHint}</span></div>
           <div class="textarea">
-            <p>{d.sample}<span class="caret"></span></p>
-            <div class="ta-foot"><span>{d.tip}</span><span>{d.sample.length}/1500</span></div>
+            <p><span data-typed>{d.sample}</span><span class="caret"></span></p>
+            <div class="ta-foot"><span>{d.tip}</span><span><span data-length>{d.sample.length}</span>/1500</span></div>
           </div>
           <div class="chips">{d.chips.map((chip) => <span>{chip}</span>)}</div>
           <span class="fake-btn right">{d.generate} →</span>
@@ -88,30 +90,50 @@ const prices=labels(r=>formatPrice(demoPrice(r),r));
 </section>
 
 <script>
+  import { previewCycle } from '../../scripts/preview-cycle';
   document.querySelectorAll<HTMLElement>('[data-how]').forEach((root) => {
     const steps = [...root.querySelectorAll<HTMLButtonElement>('[data-how-step]')];
     const views = [...root.querySelectorAll<HTMLElement>('[data-how-view]')];
     const count = root.querySelector<HTMLElement>('[data-how-count]')!;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let cur = 0;
-    let timer = 0;
-    let touched = false;
+    const typed = root.querySelector<HTMLElement>('[data-typed]')!;
+    const length = root.querySelector<HTMLElement>('[data-length]')!;
+    const sample = typed.textContent ?? '';
+    let frame = 0;
+    const typeSample = (animate: boolean) => {
+      cancelAnimationFrame(frame);
+      const start = performance.now();
+      const paint = (now: number) => {
+        const n = animate ? Math.max(0, Math.floor((now - start - 240) / 63)) : sample.length;
+        const text = sample.slice(0, n);
+        if (typed.textContent !== text) {
+          typed.textContent = text;
+          length.textContent = String(text.length);
+        }
+        if (n < sample.length) frame = requestAnimationFrame(paint);
+      };
+      paint(start);
+    };
     const show = (i: number) => {
       cur = i % steps.length;
       steps.forEach((s, j) => s.setAttribute('aria-pressed', String(j === cur)));
       views.forEach((v, j) => {
         v.hidden = j !== cur;
-        if (j === cur && !reduce) v.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        if (j === cur && !motion.matches) v.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: document.documentElement.dataset.theme === 'xp' ? 350 : 500, easing: 'cubic-bezier(.2,.7,.2,1)' });
       });
       count.textContent = (count.dataset.tpl ?? '').replace('#', String(cur + 1));
     };
-    steps.forEach((s, i) => s.addEventListener('click', () => { touched = true; clearInterval(timer); show(i); }));
-    if (!reduce) {
-      new IntersectionObserver(([e]) => {
-        clearInterval(timer);
-        if (e.isIntersecting && !touched) timer = window.setInterval(() => show(cur + 1), 4000);
-      }, { threshold: 0.3 }).observe(root);
-    }
+    const panel = root.querySelector<HTMLElement>('.panel-wrap')!;
+    const pause = previewCycle(root, panel, 4800, () => {
+      show(cur + 1);
+      if (cur === 0) typeSample(true);
+    }, (running) => typeSample(running && cur === 0));
+    steps.forEach((s, i) => s.addEventListener('click', () => {
+      pause();
+      show(i);
+      typeSample(i === 0 && !motion.matches);
+    }));
   });
 </script>
 
@@ -133,8 +155,9 @@ const prices=labels(r=>formatPrice(demoPrice(r),r));
   .mini { gap: 4px; font-size: 13px; color: var(--muted); }
 
   .panel-wrap { background: #fff; border-radius: 24px; border: 1px solid #dfe8fa; box-shadow: 0 30px 60px rgba(36, 89, 224, .12); overflow: hidden; min-width: 0; }
-  .panel-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line-2); font-size: 14px; }
+  .panel-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 18px; min-height: 60px; border-bottom: 1px solid var(--line-2); font-size: 14px; }
   .av { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #3b7bff, #1d4ed8); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  @media (max-width:479px) { .panel-head { gap: 6px; font-size: 12px; padding-inline: 10px 4px; } .count { flex-shrink: 0; } }
   .count { margin-left: auto; font-size: 12px; color: var(--muted-2); }
   .panel { padding: 18px; min-height: 400px; background: #fbfcff; }
   @media (min-width: 640px) { .panel { padding: 22px; } }

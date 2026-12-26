@@ -9,6 +9,139 @@ Dokumen ini adalah baseline untuk agent berikutnya. Temuan di bawah tidak
 otomatis menjadi backlog yang disetujui pemilik dan belum diperbaiki dalam
 tugas penyusunan dokumentasi ini.
 
+## Pembaruan 25 Desember 2026 — Studio Concepts: scroll tidak tersangkut, panggung galeri Experimental
+
+- Rail konsep (`Concepts.astro`) kini `overflow-y: hidden`. Sebelumnya `overflow-x: auto` membuat
+  `overflow-y` ikut `auto`; di Experimental rail meluap 1px sehingga gesture trackpad halaman
+  "tertangkap" rail dan scroll terasa mentok.
+- Pan screenshot tidak lagi dipicu hover di seluruh kartu. Layar kartu aktif bergulir sendiri
+  (14 dtk) saat section terlihat, memakai jam dan tombol jeda `Playback` yang sama dengan
+  Services/How it works (`previewCycle` kini mengembalikan `pause.restart()`). Mati pada reduced
+  motion. Kunci i18n `hoverHint` dihapus.
+- Experimental: concepts menjadi **panggung galeri**, yaitu layar menyala berdiri melengkung (concave)
+  di atas lantai grid samar, dengan cahaya aksen konsep di lantai dan caption di bawah layar tengah.
+  Rail tetap scroll-snap native (snap `center`); lengkungan memakai scroll-driven animation
+  `view-timeline` per kartu. Firefox/tanpa dukungan timeline dan reduced motion mendapat rail datar.
+  Klik layar samping memusatkannya; hanya layar tengah membuka demo. Light tidak berubah, kecuali
+  kartu "current" kini kartu di tepi kiri, bukan kartu kedua.
+- Panggung Experimental **berputar tanpa ujung**. JS menggandakan set kartu di kiri dan kanan
+  (`data-clone`, `aria-hidden`, link `tabindex=-1`, disembunyikan di Light). Saat scroll berhenti di
+  salinan (`scrollend`, atau jeda 160 ms tanpa sentuhan), rail lompat instan satu lebar set ke kartu
+  kembarnya di set tengah. Pan layar ikut dipindahkan tanpa mengulang. Light tetap rail berujung.
+- Verifikasi: `check-xp.mjs` punya cek baru (overflow-y, wheel halaman di atas preview, pan + jeda,
+  lengkungan, klik samping, reduced motion) yang lulus di 375/768/1440 × light/xp. Cek "fast flick"
+  hero gagal di 390px, juga saat perbaikan rail dilepas, sehingga tidak terkait perubahan ini.
+
+## Pembaruan 25 Desember 2026 — aksen kuning Experimental
+
+Atas permintaan pemilik, aksen teal Experimental diganti **signal yellow
+`#f2d35b`** sebagai satu-satunya aksen. Kuning ini menggantikan `--blue`,
+`--green`, dan `--accent` (sebelumnya teal dan oranye/peach) di
+`src/styles/experimental.css`. Glow dan border hover memakai
+`color-mix(var(--blue))`, bukan rgba literal. Status peringatan (warn, discuss,
+pending, inv-note) dipindah ke token lokal `--xp-warn: #f59e6b` (coral-oranye)
+agar tidak tertukar dengan aksen. Bubble user `#3a3522`, selection `#5c4b12`,
+dan `.prd-ver` kini ikut override. Light mode, layar preview, dan palet kartu
+konsep tidak berubah.
+
+- Verifikasi: vitest 207 lulus, `astro check` 0 error, build berhasil.
+  `check-xp.mjs` lulus (kontras AA teks kunci, tanpa overflow 8 halaman × 3
+  lebar × 2 mode). Tampilan visual dinilai pemilik di browsernya sendiri.
+
+## Pembaruan 25 Desember 2026 — transisi hero Experimental tidak terlewat
+
+Sebelumnya transisi meja kerja → landing page mengikuti posisi scroll secara
+langsung, sehingga flick cepat membuat `--p` loncat dari 0 ke 1. Sekarang:
+
+- `chaseProgress()` (`src/lib/theme.ts`) membuat progres di layar mengejar
+  target scroll dengan easing. Transisi penuh paling cepat `MERGE_MIN_MS`
+  (900 ms). Reload di tengah halaman atau masuk kembali ke viewport langsung
+  menampilkan posisi aktual tanpa replay.
+- Percobaan pertama memakai CSS scroll-snap (`proximity` + `scroll-snap-stop`).
+  Pemilik mencobanya: flick tetap melewati hero, jadi pendekatan itu dicabut.
+- Penggantinya `flickGate()` di `src/scripts/xp-fx.ts`. Scroll pelan tetap scrub.
+  Flick wheel/trackpad (`isFlick`: ≥ `flickThreshold` px dalam 120 ms), swipe
+  dengan kecepatan lepas ≥ `TOUCH_FLICK`, atau Space/PageDown di zona
+  transisi membuat halaman meluncur sendiri (`easeInOutCubic`, ≤ 1 detik) ke
+  `GATE_LAND` (89% travel), sementara input scroll ditahan. Sisa momentum
+  trackpad diserap sampai wheel sepi 150 ms. Pada sentuhan, `html.xp-gate-touch`
+  (`overflow: hidden`) menghentikan momentum. Scroll ke atas tidak pernah
+  digerbang. Klik/pointerdown atau scroll lain (link nav) membatalkan gerbang.
+  Reduced-motion tidak memakai gerbang karena `stageFx` tidak berjalan.
+- Verifikasi: vitest 216 lulus, `astro check` 0 error, build berhasil.
+  `check-xp.mjs` lulus semua terhadap dev server lokal, termasuk check baru
+  "fast flick glides…" di 390 dan 1440 (wheel cepat mendarat ±6 px, `--p`
+  melewati nilai antara lalu 1, wheel pelan tidak memicu gerbang). Manual
+  headless: Space meluncur ke frame landing, link nav ke `#services` mendarat
+  tepat. **Belum diuji:** swipe sentuh nyata (iOS/Android), momentum trackpad
+  macOS fisik, dan Safari. Gesture sentuh tidak disimulasikan di headless.
+
+## Pembaruan 23 Desember 2026 — PRD ringkas di chat konsultasi
+
+- Langkah baru setelah pertanyaan kunci: AI product manager (`gpt-5.4`, effort
+  medium) menulis PRD ringkas berbasis bukti; revisi maksimal satu kali; PRD
+  yang disetujui menjadi dasar invoice dan ikut di email. Langkah "Ada yang mau
+  ditambahkan?" dihapus.
+- Form kontak menandai field wajib dengan bintang merah + legenda.
+- Verifikasi: vitest 207 lulus, `astro check` 0 error, e2e fixture ID/EN/JA,
+  `check-chat` Light dan `--xp`, audit responsif. Uji OpenAI nyata (3 brief,
+  1 revisi) tanpa order/email: PRD 29–69 detik, scope 7–10 detik.
+- Detail: [handoff PRD chat](handoffs/2026-12-23-prd-chat.md).
+
+## Pembaruan 23 Desember 2026 — Meja kerja developer
+
+Experimental kini membuka halaman dengan adegan meja kerja 3D. Lihat
+[D-35](DECISIONS.md#d-35--meja-kerja-developer) dan
+[handoff](handoffs/2026-12-23-developer-studio.md). Perubahan ini
+menggantikan Observatorium. Layanan dan demo konsultasi kembali berjalan
+otomatis ketika terlihat. Foto pendiri lebih kecil. Grup FAQ menampilkan
+maksimal satu jawaban terbuka.
+
+- 198 unit test lulus. Astro check melaporkan 0 error, 0 warning, 12 hint.
+  Build berhasil dengan peringatan Vite terkait modul Node dan chunk
+  dinamis xp-studio berukuran 554,33 KB atau 139,67 KB gzip.
+- Chrome headless lokal menguji zoom, kegagalan modul dan WebGL, pergantian
+  layanan, seluruh siklus demo, kontrol jeda, profil dan FAQ di desktop
+  serta ponsel. Tidak ada overflow halaman pada 8 halaman × 11 lebar × 2 mode.
+- Fixture chat lulus untuk tiga pasar. Pengiriman email, OpenAI asli,
+  perangkat fisik dan produksi tidak diuji pada revisi ini.
+
+## Pembaruan 23 Desember 2026 — Observatorium Skyland
+
+Experimental v3 menggantikan tampilan Portal. Keputusan [D-34](DECISIONS.md#d-34--observatorium-skyland)
+dan [handoff](handoffs/2026-12-23-observatory.md) mencatat model, shader, serta
+batas pengujian. Konten dan logika transaksi tetap mengikuti sumber yang sama.
+Lebar header Light diperbaiki pada rentang 960–1119 px setelah ditemukan
+overflow 4 px pada halaman ID di 960 px.
+
+- 198 unit test lulus, Astro check 0 error, 0 warning dan 12 hint. Build berhasil.
+  Vite memberi peringatan modul bawaan Node pada server dan ukuran chunk
+  dinamis xp-optics 635,29 KB (160,80 KB gzip).
+- Chrome headless lokal lulus pemeriksaan 8 halaman × 11 lebar × 2 mode.
+  Fokus lensa dan diafragma portofolio diuji pada 390, 844 dan 1440 px.
+  Uji tambahan meliputi rotasi, menu, FAQ, penghemat data dan kehilangan konteks.
+- Fixture chat tiga pasar dan order simulasi ID 375, EN 1280, JA 390 lulus.
+  Belum diuji dengan pengiriman asli, perangkat fisik atau produksi.
+
+## Pembaruan 23 Desember 2026 — Portal Skyland
+
+Experimental v2 menggantikan panggung lama. Lihat [D-33](DECISIONS.md#d-33--portal-skyland)
+dan [handoff](handoffs/2026-12-23-portal-skyland.md). Panggung sticky memakai
+Three.js yang dimuat saat perlu, dengan cadangan CSS/SVG. Layout, presentasi
+portofolio dan navigasi diubah khusus Experimental. Konten, rute dan harga
+tetap bersumber dari jalur yang sama.
+
+- 198 unit test lulus. Astro check menghasilkan 0 error, 0 warning, 12 hint.
+  Build berhasil dengan peringatan Vite untuk chunk portal 520,42 KB sebelum
+  gzip, 129,59 KB setelah gzip.
+- Chrome headless lokal, 8 halaman × 9 lebar × 2 mode tanpa overflow horizontal.
+  Perakitan selesai dengan seluruh panggung tetap terlihat di 390 × 844,
+  844 × 390, 1440 × 900 dan 1920 × 1080.
+- Fixture konsultasi sampai konfirmasi order lulus ID 375, EN 1280 dan JA 390.
+  Pemeriksaan harga tiga pasar, fallback dan discuss lulus di Experimental.
+- Belum diverifikasi di Safari, Firefox, perangkat fisik atau produksi.
+  Tidak ada pengiriman email atau panggilan AI nyata dalam verifikasi ini.
+
 ## Pembaruan 23 Desember 2026 — chat v2: harga v3, pertanyaan tajam, jasa konten
 
 Atas masukan pemilik (harga terlalu murah, pertanyaan dangkal, invoice tanpa
@@ -484,11 +617,11 @@ theme. Description, purpose/sections, quantity, flow, summary tidak termasuk.
 copy homepage. **Arah:** tentukan input minimum yang harus menginvalidasi cache
 dan tambahkan regression verification ketika masalah ini dikerjakan.
 
-### G-03 — Satu revisi AI adalah pembatas UI
+### G-03 — Satu revisi AI adalah pembatas UI (ditutup 25 Des 2026)
 
-**Bukti:** `revisionUsed` di State/PlanStep; `/api/plan` revise tidak memeriksa
-kuota per konsultasi. **Dampak:** kebijakan jumlah revisi tidak dijamin backend.
-Rate limit memory yang ada tidak ekuivalen dengan satu revisi per sesi.
+**Status:** ditutup oleh D-37. Revisi PRD (`previous`) dibatasi per token konsultasi
+di server (≤2 percobaan, total prd ≤3), bersama kuota followup/scope/mockup.
+**Sisa:** belum diuji terhadap Durable Object asli sebelum deploy; dev memakai store memory.
 
 ### G-04 — Edit fitur manual belum menjaga kelengkapan screen/flow
 
@@ -547,12 +680,14 @@ dan log. **Dampak:** SMTP lambat/gagal menghambat API; request retry dapat
 mengirim duplikat; success tidak menjamin konfirmasi klien diterima. Inbox
 adalah satu-satunya penyimpanan order di aplikasi ini.
 
-### G-11 — Guard bersifat terbatas per instance
+### G-11 — Guard bersifat terbatas per instance (sebagian ditutup 25 Des 2026)
 
-**Bukti:** Map memory satu jam; Origin hanya diperiksa saat kedua header ada;
-Turnstile hanya create; mockup tidak memakai honeypot/Turnstile.
-**Dampak:** bukan kontrol terdistribusi atau autentikasi. Tidak ada enforcement
-per sesi atas step sebelumnya. Body dibaca penuh sebelum panjang diperiksa.
+**Status:** endpoint AI kini memakai kuota Durable Object (D-37): token konsultasi
+per sesi, kuota perangkat/IP/burst, budget harian; Origin wajib di production; mockup
+memakai honeypot + token; `content-length` berlebih ditolak sebelum dibaca.
+**Sisa:** `order`/`promo`/`hair` masih memakai Map per isolate; Turnstile hanya di
+interview dan opsional (warning bila kosong); tetap bukan autentikasi. Script yang
+memalsukan Origin dan memutar IP/perangkat tetap tertahan budget harian.
 
 ### G-12 — Error/parameter AI belum ditangani untuk seluruh variasi provider
 

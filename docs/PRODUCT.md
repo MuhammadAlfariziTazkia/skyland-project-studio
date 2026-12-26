@@ -84,9 +84,15 @@ telah dibangun sebagai bagian aplikasi Skyland.
    pilihkan saja", dan kolom jawaban sendiri yang selalu terlihat. Setelahnya
    ada satu ronde lanjutan opsional (0–3 pertanyaan) untuk celah yang masih
    terbuka. Jawaban bisa diubah kapan saja.
-3. **Ada yang mau ditambahkan?** Pengguna menekan "Cukup" atau menulis catatan.
-   Sambil AI kedua (product manager) menyusun rincian fitur, pengguna memilih
-   nuansa tampilan dari tiga rekomendasi. Gaya tidak mengubah harga.
+3. **Gambaran website (PRD ringkas).** Sambil AI product manager menyusun
+   PRD ±1 halaman dari brief dan jawaban, pengguna memilih nuansa tampilan dari
+   tiga rekomendasi (gaya tidak mengubah harga). PRD menjelaskan halaman dan
+   isinya, yang bisa dilakukan pengunjung, yang dikelola pemilik, materi dari
+   siapa, yang tidak termasuk beserta alternatif, dan asumsi (bertanda
+   "asumsi"). Kartu tampil terlipat dengan ujung buram dan tombol "Baca
+   selengkapnya". Pengguna menekan "Sudah sesuai" atau meminta perubahan
+   **satu kali**; versi 2 menandai apa yang diubah. Bila PRD gagal dibuat,
+   pengguna bisa mencoba lagi atau langsung ke rincian biaya.
 4. **Invoice dinamis.** Dua grup: "Fitur yang dibuat" (dasar website yang
    selalu termasuk dan fitur konkret, termasuk jumlah halaman) dan "Jasa konten"
    (copywriting, aset visual, input konten, logo sederhana; hanya bila klien
@@ -96,7 +102,8 @@ telah dibangun sebagai bagian aplikasi Skyland.
    Total, estimasi hari kerja, kolom kode promo (semua pasar), yang belum termasuk,
    dan kebutuhan di luar lingkup beserta alternatifnya. Contoh tampilan beranda
    bersifat opsional. Lihat [rubrik harga](PRICING_RUBRIC.md).
-5. **Order.** Isi nama, email, WhatsApp dan persetujuan privasi. Server
+5. **Order.** Isi nama, email, WhatsApp dan persetujuan privasi (bertanda
+   bintang merah wajib). Server
    memverifikasi scope bertanda tangan, menghitung ulang, membuat ID penawaran
    dan mengirim email. Bila rincian gagal dibuat, brief tetap bisa dikirim tanpa
    angka.
